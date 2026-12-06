@@ -1,4 +1,7 @@
 import json
+import io
+
+import pytest
 from pathlib import Path
 
 from jsondrift._cli import main
@@ -53,3 +56,23 @@ def test_cli_infer_and_check(tmp_path: Path, capsys) -> None:
 def test_cli_missing_file_returns_2(capsys) -> None:
     assert main(["diff", "/nonexistent/a.json", "/nonexistent/b.json"]) == 2
     assert "jsondrift error:" in capsys.readouterr().err
+
+
+STDIN_CASES = json.loads(
+    (Path(__file__).resolve().parents[3] / "fixtures" / "cli_stdin.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", STDIN_CASES, ids=lambda case: case["name"])
+def test_cli_diff_stdin(case, tmp_path, monkeypatch, capsys):
+    other = _write(tmp_path, "other.json", case["other"])
+    monkeypatch.setattr("sys.stdin", io.StringIO(case["stdin"]))
+    inputs = ["-", other] if case["side"] == "baseline" else [other, "-"]
+    assert main(["diff", *inputs, "--format", "json"]) == case["exit_code"]
+    captured = capsys.readouterr()
+    if case["exit_code"] == 2:
+        assert captured.out == ""
+        assert "jsondrift error:" in captured.err
+    else:
+        assert captured.err == ""
+        assert json.loads(captured.out)["has_breaking"] == (case["exit_code"] == 1)
