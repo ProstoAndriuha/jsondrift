@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+packages/python/dist/
+packages/python/build/
+
+# TypeScript / Node
+node_modules/
+packages/typescript/dist/
+coverage/
+.DS_Store

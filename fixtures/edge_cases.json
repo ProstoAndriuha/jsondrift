@@ -1,0 +1,511 @@
+[
+  {
+    "name": "strict_numbers_false_int_vs_float_ok",
+    "baseline": { "count": 10, "amount": 5.0 },
+    "candidate": { "count": 10.5, "amount": 5 },
+    "options": { "strict_numbers": false },
+    "expected": {
+      "has_drift": false,
+      "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
+  },
+  {
+    "name": "strict_numbers_true_int_vs_float_drift",
+    "baseline": { "count": 10, "exact": 5.0 },
+    "candidate": { "count": 10.5, "exact": 5 },
+    "options": { "strict_numbers": true },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.count",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "integer",
+          "actual": "number",
+          "message": "Type changed at $.count: expected integer, got number"
+        }
+      ]
+    }
+  },
+  {
+    "name": "boolean_vs_integer_never_coerced",
+    "baseline": { "flag": true, "num": 1 },
+    "candidate": { "flag": 1, "num": false },
+    "options": { "strict_numbers": true },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 2, "breaking": 2, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.flag",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "boolean",
+          "actual": "integer",
+          "message": "Type changed at $.flag: expected boolean, got integer"
+        },
+        {
+          "path": "$.num",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "integer",
+          "actual": "boolean",
+          "message": "Type changed at $.num: expected integer, got boolean"
+        }
+      ]
+    }
+  },
+  {
+    "name": "check_formats_matching",
+    "baseline": {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "createdAt": "2026-01-15T10:20:30.123Z",
+      "birthDate": "1990-05-01",
+      "homepage": "https://example.com/users/1",
+      "email": "alice@example.com"
+    },
+    "candidate": {
+      "id": "123e4567-e89b-12d3-a456-426614174000",
+      "createdAt": "2026-12-06 08:00:00+02:00",
+      "birthDate": "2000-12-31",
+      "homepage": "http://api.example.org/v2",
+      "email": "bob+test@sub.example.co"
+    },
+    "options": { "check_formats": true },
+    "expected": {
+      "has_drift": false,
+      "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
+  },
+  {
+    "name": "check_formats_drifting",
+    "baseline": {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "createdAt": "2026-01-15T10:20:30Z",
+      "homepage": "https://example.com/a",
+      "email": "alice@example.com",
+      "note": "plain text"
+    },
+    "candidate": {
+      "id": "not-a-uuid",
+      "createdAt": "2026-01-15",
+      "homepage": "/relative/path",
+      "email": "invalid-email",
+      "note": "bob@example.com"
+    },
+    "options": { "check_formats": true },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": false,
+      "summary": { "total": 4, "breaking": 0, "warning": 4, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.createdAt",
+          "kind": "format_changed",
+          "severity": "warning",
+          "expected": "string(iso-datetime)",
+          "actual": "string(iso-date)",
+          "message": "Format changed at $.createdAt: expected string(iso-datetime), got string(iso-date)"
+        },
+        {
+          "path": "$.email",
+          "kind": "format_changed",
+          "severity": "warning",
+          "expected": "string(email)",
+          "actual": "string",
+          "message": "Format changed at $.email: expected string(email), got string"
+        },
+        {
+          "path": "$.homepage",
+          "kind": "format_changed",
+          "severity": "warning",
+          "expected": "string(uri)",
+          "actual": "string",
+          "message": "Format changed at $.homepage: expected string(uri), got string"
+        },
+        {
+          "path": "$.id",
+          "kind": "format_changed",
+          "severity": "warning",
+          "expected": "string(uuid)",
+          "actual": "string",
+          "message": "Format changed at $.id: expected string(uuid), got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "ignore_paths_exact_and_subtree",
+    "baseline": {
+      "id": 1,
+      "debug": { "traceId": "abc", "timing": 12 },
+      "legacy": "old"
+    },
+    "candidate": {
+      "id": 1,
+      "debug": "disabled",
+      "extra": true
+    },
+    "options": { "ignore_paths": ["$.debug", "legacy"] },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": false,
+      "summary": { "total": 1, "breaking": 0, "warning": 0, "non_breaking": 1 },
+      "changes": [
+        {
+          "path": "$.extra",
+          "kind": "field_added",
+          "severity": "non_breaking",
+          "expected": null,
+          "actual": "boolean",
+          "message": "Field added at $.extra (boolean)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "ignore_paths_wildcards_single_and_double_star",
+    "baseline": {
+      "items": [
+        { "id": 1, "debug": { "ms": 10 }, "meta": { "v": 1 } },
+        { "id": 2, "debug": { "ms": 20 }, "meta": { "v": 2 } }
+      ],
+      "headers": { "x_req": "1" }
+    },
+    "candidate": {
+      "items": [
+        { "id": "1", "debug": 999, "meta": { "v": "v2" } }
+      ],
+      "headers": { "x_req": 2 }
+    },
+    "options": {
+      "ignore_paths": ["$.items[*].debug", "$.**._ignored", "$.*.x_req", "$.items.*.meta.v"]
+    },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.items[*].id",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $.items[*].id: expected number, got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "ignore_paths_double_star_recursive",
+    "baseline": {
+      "a": { "b": { "timestamp": "2026-01-01" } },
+      "timestamp": "2026-01-01",
+      "keep": 1
+    },
+    "candidate": {
+      "a": { "b": { "timestamp": 1700000000 } },
+      "timestamp": 1700000000,
+      "keep": "1"
+    },
+    "options": { "ignore_paths": ["$..timestamp"] },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.keep",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $.keep: expected number, got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "escaped_keys_dots_spaces_brackets_quotes",
+    "baseline": {
+      "a.b": { "c d": 1, "e[0]": "x", "q\"k": true }
+    },
+    "candidate": {
+      "a.b": { "c d": "1", "q\"k": true }
+    },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 2, "breaking": 2, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$[\"a.b\"][\"c d\"]",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $[\"a.b\"][\"c d\"]: expected number, got string"
+        },
+        {
+          "path": "$[\"a.b\"][\"e[0]\"]",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": null,
+          "message": "Field removed at $[\"a.b\"][\"e[0]\"] (was string)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "unicode_keys_and_values",
+    "baseline": { "привет": "мир", "🚀": 1, "日本語": true },
+    "candidate": { "привет": 42, "🚀": 2 },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 2, "breaking": 2, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$[\"привет\"]",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": "number",
+          "message": "Type changed at $[\"привет\"]: expected string, got number"
+        },
+        {
+          "path": "$[\"日本語\"]",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "boolean",
+          "actual": null,
+          "message": "Field removed at $[\"日本語\"] (was boolean)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "became_optional_inside_array",
+    "baseline": {
+      "users": [
+        { "id": 1, "name": "A" },
+        { "id": 2, "name": "B" }
+      ]
+    },
+    "candidate": {
+      "users": [
+        { "id": 1, "name": "A" },
+        { "id": 2 }
+      ]
+    },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.users[*].name",
+          "kind": "became_optional",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": "string",
+          "message": "Required field became optional at $.users[*].name"
+        }
+      ]
+    }
+  },
+  {
+    "name": "multi_sample_optional_and_nullable_no_false_positive",
+    "samples": [
+      { "id": 1, "bio": null, "nickname": "a", "tags": [] },
+      { "id": 2, "bio": "hello", "tags": ["dev"] }
+    ],
+    "candidate": { "id": 3, "bio": null },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.tags",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "array<string>",
+          "actual": null,
+          "message": "Field removed at $.tags (was array<string>)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "multi_sample_nullable_satisfied_by_single_type",
+    "samples": [
+      { "id": 1, "bio": null, "nickname": "a" },
+      { "id": 2, "bio": "hello" }
+    ],
+    "candidate": { "id": 3, "bio": "world" },
+    "expected": {
+      "has_drift": false,
+      "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
+  },
+  {
+    "name": "heterogeneous_array_union_types",
+    "baseline": { "vals": [1, "a"] },
+    "candidate": { "vals": [2, true] },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.vals[*]",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number | string",
+          "actual": "boolean | number",
+          "message": "Type changed at $.vals[*]: expected number | string, got boolean | number"
+        }
+      ]
+    }
+  },
+  {
+    "name": "union_object_and_null_recurses_into_object",
+    "baseline": { "payload": { "id": 1, "ok": true } },
+    "candidate": [
+      { "payload": null },
+      { "payload": { "ok": "yes" } }
+    ],
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "object",
+          "actual": "array<object>",
+          "message": "Type changed at $: expected object, got array<object>"
+        }
+      ]
+    }
+  },
+  {
+    "name": "union_became_null_and_nested_object_drift",
+    "samples": [
+      { "payload": { "id": 1, "ok": true } }
+    ],
+    "candidate": { "payload": { "id": 1, "ok": "yes" } },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.payload.ok",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "boolean",
+          "actual": "string",
+          "message": "Type changed at $.payload.ok: expected boolean, got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "union_in_array_object_became_null_plus_field_drift",
+    "baseline": {
+      "rows": [
+        { "meta": { "code": 200 } },
+        { "meta": { "code": 201 } }
+      ]
+    },
+    "candidate": {
+      "rows": [
+        { "meta": null },
+        { "meta": { "code": "200" } }
+      ]
+    },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 2, "breaking": 2, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.rows[*].meta",
+          "kind": "became_null",
+          "severity": "breaking",
+          "expected": "object",
+          "actual": "null | object",
+          "message": "Value became null at $.rows[*].meta: expected object, got null | object"
+        },
+        {
+          "path": "$.rows[*].meta.code",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $.rows[*].meta.code: expected number, got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "deterministic_sorting_of_multiple_changes",
+    "baseline": { "z": 1, "a": "x", "m": true },
+    "candidate": { "z": "1", "m": null, "b": 2 },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 4, "breaking": 3, "warning": 0, "non_breaking": 1 },
+      "changes": [
+        {
+          "path": "$.a",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": null,
+          "message": "Field removed at $.a (was string)"
+        },
+        {
+          "path": "$.b",
+          "kind": "field_added",
+          "severity": "non_breaking",
+          "expected": null,
+          "actual": "number",
+          "message": "Field added at $.b (number)"
+        },
+        {
+          "path": "$.m",
+          "kind": "became_null",
+          "severity": "breaking",
+          "expected": "boolean",
+          "actual": "null",
+          "message": "Value became null at $.m: expected boolean, got null"
+        },
+        {
+          "path": "$.z",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $.z: expected number, got string"
+        }
+      ]
+    }
+  }
+]

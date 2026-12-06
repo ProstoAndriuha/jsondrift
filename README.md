@@ -1,0 +1,105 @@
+# jsondrift
+
+**Zero-dependency JSON schema inference and API contract drift detector** for Python (`>= 3.9`) and TypeScript/JavaScript (`Node >= 18`).
+
+`jsondrift` compares JSON payloads (or inferred multi-sample schemas) to detect structural breaking changes—removed fields, newly optional fields, type changes, nullability regressions, and format drift—while ignoring harmless volatile value changes such as IDs, timestamps, prices, and array lengths.
+
+## Why `jsondrift`?
+
+- **Zero runtime dependencies** in both Python and TypeScript (standard library only).
+- **100% cross-language parity** verified against shared fixtures (`SPEC.md`).
+- **Multi-sample schema inference** (`infer_schema_from_samples` / `inferSchemaFromSamples`) so optional or nullable baseline fields do not cause false positives.
+- **CI-ready CLI** with `--fail-on`, `--ignore` wildcards (`$.items[*].debug`, `$..timestamp`), and `text` / `markdown` / `json` outputs.
+
+## Installation
+
+### Python
+
+```bash
+pip install jsondrift
+```
+
+### TypeScript / JavaScript
+
+```bash
+npm install jsondrift
+```
+
+## Usage
+
+### Python
+
+```python
+from jsondrift import diff, format_report, infer_schema_from_samples, diff_schema
+
+baseline = {"id": 101, "user": {"name": "Alice", "email": "alice@example.com"}}
+candidate = {"id": 999, "user": {"name": "Bob"}}
+
+report = diff(baseline, candidate)
+if report.has_breaking:
+    print(format_report(report, "text"))
+
+# Multi-sample baseline
+schema = infer_schema_from_samples([
+    {"id": 1, "bio": None, "tags": []},
+    {"id": 2, "bio": "hello", "tags": ["api"]},
+])
+report = diff_schema(schema, {"id": 3, "bio": "world"})
+```
+
+### TypeScript / JavaScript
+
+```ts
+import { diff, diffSchema, formatReport, inferSchemaFromSamples } from "jsondrift";
+
+const baseline = { id: 101, user: { name: "Alice", email: "alice@example.com" } };
+const candidate = { id: 999, user: { name: "Bob" } };
+
+const report = diff(baseline, candidate);
+if (report.has_breaking) {
+  console.log(formatReport(report, "text"));
+}
+
+// Multi-sample baseline
+const schema = inferSchemaFromSamples([
+  { id: 1, bio: null, tags: [] },
+  { id: 2, bio: "hello", tags: ["api"] },
+]);
+const check = diffSchema(schema, { id: 3, bio: "world" });
+```
+
+### CLI
+
+```bash
+# Compare two payloads (exits 1 if breaking drift is found)
+jsondrift diff baseline.json candidate.json --ignore "$.meta.timestamp" --fail-on breaking
+
+# Infer a schema from multiple samples
+jsondrift infer sample1.json sample2.json --strict-numbers --check-formats > schema.json
+
+# Validate a candidate against a saved schema and emit Markdown for PR comments
+jsondrift check schema.json candidate.json --format markdown
+```
+
+### GitHub Actions CI Example
+
+```yaml
+- name: Check API contract drift
+  run: |
+    npx jsondrift diff fixtures/api-baseline.json tmp/api-latest.json \
+      --ignore "$..request_id" \
+      --ignore "$.timestamp" \
+      --format markdown >> "$GITHUB_STEP_SUMMARY"
+```
+
+## Examples
+
+Ready-to-copy integrations in [`examples/`](./examples):
+
+- [`examples/pytest_api_contract.py`](./examples/pytest_api_contract.py) — pytest multi-sample contract test
+- [`examples/vitest_api_contract.ts`](./examples/vitest_api_contract.ts) — Vitest multi-sample contract test
+- [`examples/github_actions_pr_comment.yml`](./examples/github_actions_pr_comment.yml) — GitHub Actions workflow writing Markdown drift summaries
+
+## License
+
+MIT — Copyright (c) 2026 Andrei

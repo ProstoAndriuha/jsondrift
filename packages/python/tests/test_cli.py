@@ -1,0 +1,55 @@
+import json
+from pathlib import Path
+
+from jsondrift._cli import main
+
+
+def _write(tmp_path: Path, name: str, data: object) -> str:
+    p = tmp_path / name
+    p.write_text(json.dumps(data), encoding="utf-8")
+    return str(p)
+
+
+def test_cli_diff_clean_and_breaking(tmp_path: Path, capsys) -> None:
+    base = _write(tmp_path, "base.json", {"id": 1, "name": "a"})
+    ok = _write(tmp_path, "ok.json", {"id": 2, "name": "b"})
+    bad = _write(tmp_path, "bad.json", {"id": "2"})
+
+    assert main(["diff", base, ok]) == 0
+    assert "No schema drift detected." in capsys.readouterr().out
+
+    assert main(["diff", base, bad]) == 1
+    out = capsys.readouterr().out
+    assert "breaking" in out
+
+
+def test_cli_fail_on_modes_and_ignore(tmp_path: Path, capsys) -> None:
+    base = _write(tmp_path, "base.json", {"id": 1, "debug": 1})
+    cand = _write(tmp_path, "cand.json", {"id": 1, "debug": "x", "extra": True})
+
+    assert main(["diff", base, cand, "--ignore", "$.debug", "--fail-on", "breaking"]) == 0
+    assert main(["diff", base, cand, "--ignore", "$.debug", "--fail-on", "any"]) == 1
+    assert main(["diff", base, cand, "--ignore", "$.debug", "--disallow-extra-fields", "--fail-on", "breaking"]) == 1
+    capsys.readouterr()
+
+
+def test_cli_infer_and_check(tmp_path: Path, capsys) -> None:
+    s1 = _write(tmp_path, "s1.json", {"id": 1, "bio": None})
+    s2 = _write(tmp_path, "s2.json", {"id": 2, "bio": "hi"})
+    assert main(["infer", s1, s2, "--strict-numbers"]) == 0
+    schema_text = capsys.readouterr().out
+    schema_path = tmp_path / "schema.json"
+    schema_path.write_text(schema_text, encoding="utf-8")
+
+    cand_ok = _write(tmp_path, "cand_ok.json", {"id": 3, "bio": "ok"})
+    assert main(["check", str(schema_path), cand_ok, "--strict-numbers", "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["has_drift"] is False
+
+    cand_bad = _write(tmp_path, "cand_bad.json", {"id": 3.5, "bio": "ok"})
+    assert main(["check", str(schema_path), cand_bad, "--strict-numbers"]) == 1
+
+
+def test_cli_missing_file_returns_2(capsys) -> None:
+    assert main(["diff", "/nonexistent/a.json", "/nonexistent/b.json"]) == 2
+    assert "jsondrift error:" in capsys.readouterr().err

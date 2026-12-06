@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jsondrift"
+version = "0.1.0"
+description = "Zero-dependency JSON schema inference and API contract drift detector for CI, tests, and monitoring"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+keywords = [
+  "json",
+  "drift",
+  "api",
+  "contract",
+  "schema",
+  "diff",
+  "ci",
+  "testing",
+  "regression",
+  "monitoring",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Testing",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
+
+[project.scripts]
+jsondrift = "jsondrift._cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ProstoAndriuha/jsondrift"
+Repository = "https://github.com/ProstoAndriuha/jsondrift"
+Issues = "https://github.com/ProstoAndriuha/jsondrift/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jsondrift"]

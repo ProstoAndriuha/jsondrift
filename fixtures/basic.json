@@ -1,0 +1,345 @@
+[
+  {
+    "name": "identical_schema_volatile_values",
+    "baseline": {
+      "id": 101,
+      "name": "Alice",
+      "active": true,
+      "balance": 19.99,
+      "tags": ["pro", "verified"],
+      "meta": { "loginCount": 3 }
+    },
+    "candidate": {
+      "id": 9999,
+      "name": "Bob",
+      "active": false,
+      "balance": 0.0,
+      "tags": ["free"],
+      "meta": { "loginCount": 42 }
+    },
+    "expected": {
+      "has_drift": false,
+      "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
+  },
+  {
+    "name": "field_removed_top_level",
+    "baseline": { "id": 1, "email": "a@example.com", "role": "admin" },
+    "candidate": { "id": 2, "role": "user" },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.email",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": null,
+          "message": "Field removed at $.email (was string)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "field_removed_nested",
+    "baseline": { "user": { "profile": { "avatar": "https://a.test/1.png", "bio": "hi" } } },
+    "candidate": { "user": { "profile": { "bio": "hello" } } },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.user.profile.avatar",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": null,
+          "message": "Field removed at $.user.profile.avatar (was string)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "field_added_allowed_default",
+    "baseline": { "id": 1 },
+    "candidate": { "id": 1, "nickname": "neo" },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": false,
+      "summary": { "total": 1, "breaking": 0, "warning": 0, "non_breaking": 1 },
+      "changes": [
+        {
+          "path": "$.nickname",
+          "kind": "field_added",
+          "severity": "non_breaking",
+          "expected": null,
+          "actual": "string",
+          "message": "Field added at $.nickname (string)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "field_added_disallowed",
+    "baseline": { "id": 1 },
+    "candidate": { "id": 1, "nickname": "neo" },
+    "options": { "allow_extra_fields": false },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.nickname",
+          "kind": "field_added",
+          "severity": "breaking",
+          "expected": null,
+          "actual": "string",
+          "message": "Field added at $.nickname (string)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "type_changed_string_to_number",
+    "baseline": { "version": "1" },
+    "candidate": { "version": 1 },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.version",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": "number",
+          "message": "Type changed at $.version: expected string, got number"
+        }
+      ]
+    }
+  },
+  {
+    "name": "type_changed_number_to_string",
+    "baseline": { "price": 12.5 },
+    "candidate": { "price": "12.50" },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.price",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $.price: expected number, got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "type_changed_object_to_array",
+    "baseline": { "data": { "id": 1 } },
+    "candidate": { "data": [{ "id": 1 }] },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.data",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "object",
+          "actual": "array<object>",
+          "message": "Type changed at $.data: expected object, got array<object>"
+        }
+      ]
+    }
+  },
+  {
+    "name": "type_changed_root_object_to_array",
+    "baseline": { "ok": true },
+    "candidate": [{ "ok": true }],
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "object",
+          "actual": "array<object>",
+          "message": "Type changed at $: expected object, got array<object>"
+        }
+      ]
+    }
+  },
+  {
+    "name": "became_null",
+    "baseline": { "title": "Hello" },
+    "candidate": { "title": null },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.title",
+          "kind": "became_null",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": "null",
+          "message": "Value became null at $.title: expected string, got null"
+        }
+      ]
+    }
+  },
+  {
+    "name": "became_non_null",
+    "baseline": { "deletedAt": null },
+    "candidate": { "deletedAt": "2026-01-01T00:00:00Z" },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": false,
+      "summary": { "total": 1, "breaking": 0, "warning": 1, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.deletedAt",
+          "kind": "became_non_null",
+          "severity": "warning",
+          "expected": "null",
+          "actual": "string",
+          "message": "Null field populated at $.deletedAt: expected null, got string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "array_of_objects_multiple_changes",
+    "baseline": {
+      "items": [
+        { "id": 1, "sku": "A1", "qty": 2 },
+        { "id": 2, "sku": "B2", "qty": 5 }
+      ]
+    },
+    "candidate": {
+      "items": [
+        { "id": "1", "qty": 2, "discount": 0.1 }
+      ]
+    },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 3, "breaking": 2, "warning": 0, "non_breaking": 1 },
+      "changes": [
+        {
+          "path": "$.items[*].discount",
+          "kind": "field_added",
+          "severity": "non_breaking",
+          "expected": null,
+          "actual": "number",
+          "message": "Field added at $.items[*].discount (number)"
+        },
+        {
+          "path": "$.items[*].id",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $.items[*].id: expected number, got string"
+        },
+        {
+          "path": "$.items[*].sku",
+          "kind": "field_removed",
+          "severity": "breaking",
+          "expected": "string",
+          "actual": null,
+          "message": "Field removed at $.items[*].sku (was string)"
+        }
+      ]
+    }
+  },
+  {
+    "name": "nested_arrays_matrix",
+    "baseline": { "matrix": [[1, 2], [3, 4]] },
+    "candidate": { "matrix": [[1, "x"]] },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [
+        {
+          "path": "$.matrix[*][*]",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "number | string",
+          "message": "Type changed at $.matrix[*][*]: expected number, got number | string"
+        }
+      ]
+    }
+  },
+  {
+    "name": "empty_array_ignored_by_default",
+    "baseline": { "errors": [], "items": [1, 2] },
+    "candidate": { "errors": ["boom"], "items": [] },
+    "expected": {
+      "has_drift": false,
+      "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
+  },
+  {
+    "name": "empty_array_reported_when_configured",
+    "baseline": { "errors": [], "items": [1, 2] },
+    "candidate": { "errors": ["boom"], "items": [] },
+    "options": { "ignore_empty_arrays": false },
+    "expected": {
+      "has_drift": true,
+      "has_breaking": false,
+      "summary": { "total": 2, "breaking": 0, "warning": 1, "non_breaking": 1 },
+      "changes": [
+        {
+          "path": "$.errors",
+          "kind": "array_populated",
+          "severity": "non_breaking",
+          "expected": "array<unknown>",
+          "actual": "array<string>",
+          "message": "Empty array populated at $.errors: got array<string>"
+        },
+        {
+          "path": "$.items",
+          "kind": "array_emptied",
+          "severity": "warning",
+          "expected": "array<number>",
+          "actual": "array<unknown>",
+          "message": "Array became empty at $.items"
+        }
+      ]
+    }
+  },
+  {
+    "name": "both_arrays_empty_no_drift",
+    "baseline": { "items": [] },
+    "candidate": { "items": [] },
+    "options": { "ignore_empty_arrays": false },
+    "expected": {
+      "has_drift": false,
+      "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
+  }
+]

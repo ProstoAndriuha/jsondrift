@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  publish-pypi:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test & build tools
+        working-directory: packages/python
+        run: python -m pip install -e ".[dev]" build
+      - name: Run pytest
+        working-directory: packages/python
+        run: pytest -v
+      - name: Build sdist and wheel
+        working-directory: packages/python
+        run: python -m build
+      - name: Publish to PyPI via Trusted Publishing (OIDC)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/python/dist
+
+  publish-npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Install dependencies
+        working-directory: packages/typescript
+        run: npm install
+      - name: Typecheck, test, and build
+        working-directory: packages/typescript
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Publish to npm via Trusted Publishing (OIDC)
+        working-directory: packages/typescript
+        run: npm publish --provenance --access public

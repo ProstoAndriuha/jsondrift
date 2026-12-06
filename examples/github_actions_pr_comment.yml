@@ -1,0 +1,24 @@
+name: API Contract Drift Check
+
+on:
+  pull_request:
+
+jobs:
+  contract-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check candidate response against baseline
+        run: |
+          npx --yes jsondrift diff \
+            fixtures/api-baseline.json \
+            tmp/api-candidate.json \
+            --check-formats \
+            --ignore "$..request_id" \
+            --ignore "$.timestamp" \
+            --fail-on breaking \
+            --format markdown >> "$GITHUB_STEP_SUMMARY"
