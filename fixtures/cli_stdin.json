@@ -1,0 +1,74 @@
+[
+  {
+    "name": "baseline_clean",
+    "side": "baseline",
+    "stdin": "{\"name\":\"नमस्ते\"}",
+    "other": {
+      "name": "hello"
+    },
+    "exit_code": 0
+  },
+  {
+    "name": "baseline_breaking",
+    "side": "baseline",
+    "stdin": "{\"id\":\"changed\"}",
+    "other": {
+      "id": 1
+    },
+    "exit_code": 1
+  },
+  {
+    "name": "baseline_invalid",
+    "side": "baseline",
+    "stdin": "{bad",
+    "other": {
+      "id": 1
+    },
+    "exit_code": 2
+  },
+  {
+    "name": "baseline_empty",
+    "side": "baseline",
+    "stdin": "",
+    "other": {
+      "id": 1
+    },
+    "exit_code": 2
+  },
+  {
+    "name": "candidate_clean",
+    "side": "candidate",
+    "stdin": "{\"name\":\"नमस्ते\"}",
+    "other": {
+      "name": "hello"
+    },
+    "exit_code": 0
+  },
+  {
+    "name": "candidate_breaking",
+    "side": "candidate",
+    "stdin": "{\"id\":\"changed\"}",
+    "other": {
+      "id": 1
+    },
+    "exit_code": 1
+  },
+  {
+    "name": "candidate_invalid",
+    "side": "candidate",
+    "stdin": "{bad",
+    "other": {
+      "id": 1
+    },
+    "exit_code": 2
+  },
+  {
+    "name": "candidate_empty",
+    "side": "candidate",
+    "stdin": "",
+    "other": {
+      "id": 1
+    },
+    "exit_code": 2
+  }
+]
