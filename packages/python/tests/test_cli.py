@@ -76,3 +76,75 @@ def test_cli_diff_stdin(case, tmp_path, monkeypatch, capsys):
     else:
         assert captured.err == ""
         assert json.loads(captured.out)["has_breaking"] == (case["exit_code"] == 1)
+
+
+def test_cli_ignore_items_wildcard(tmp_path: Path, capsys) -> None:
+    base = _write(
+        tmp_path,
+        "base.json",
+        {
+            "items": [
+                {"id": 1, "debug": {"ms": 10}},
+                {"id": 2, "debug": {"ms": 20}},
+            ]
+        },
+    )
+    cand = _write(
+        tmp_path,
+        "cand.json",
+        {
+            "items": [
+                {"id": 1, "debug": 999},
+                {"id": 2, "debug": 999},
+            ]
+        },
+    )
+
+    assert main(["diff", base, cand, "--format", "json"]) == 1
+    reported = json.loads(capsys.readouterr().out)
+    assert reported["has_breaking"] is True
+    assert [change["path"] for change in reported["changes"]] == ["$.items[*].debug"]
+
+    assert (
+        main(["diff", base, cand, "--ignore", "$.items[*].debug", "--format", "json"])
+        == 0
+    )
+    ignored = json.loads(capsys.readouterr().out)
+    assert ignored["has_drift"] is False
+    assert ignored["has_breaking"] is False
+    assert ignored["changes"] == []
+
+
+def test_cli_ignore_recursive_timestamp(tmp_path: Path, capsys) -> None:
+    base = _write(
+        tmp_path,
+        "base.json",
+        {
+            "a": {"b": {"timestamp": "2026-01-01"}},
+            "timestamp": "2026-01-01",
+            "keep": 1,
+        },
+    )
+    cand = _write(
+        tmp_path,
+        "cand.json",
+        {
+            "a": {"b": {"timestamp": 1700000000}},
+            "timestamp": 1700000000,
+            "keep": 1,
+        },
+    )
+
+    assert main(["diff", base, cand, "--format", "json"]) == 1
+    reported = json.loads(capsys.readouterr().out)
+    assert reported["has_breaking"] is True
+    assert [change["path"] for change in reported["changes"]] == [
+        "$.a.b.timestamp",
+        "$.timestamp",
+    ]
+
+    assert main(["diff", base, cand, "--ignore", "$..timestamp", "--format", "json"]) == 0
+    ignored = json.loads(capsys.readouterr().out)
+    assert ignored["has_drift"] is False
+    assert ignored["has_breaking"] is False
+    assert ignored["changes"] == []
