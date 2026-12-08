@@ -1,0 +1,10 @@
+# Merge into .pre-commit-config.yaml; install jsondrift in the active environment.
+repos:
+  - repo: local
+    hooks:
+      - id: api-contract-drift
+        name: Check API contract drift
+        language: system
+        entry: jsondrift diff fixtures/api-baseline.json tmp/api-candidate.json --fail-on breaking
+        pass_filenames: false
+        always_run: true

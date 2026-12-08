@@ -1,0 +1,7 @@
+# Copy this job into .gitlab-ci.yml after generating the candidate response.
+api-contract-drift:
+  image: python:3.12-slim
+  before_script:
+    - python -m pip install jsondrift
+  script:
+    - jsondrift diff fixtures/api-baseline.json tmp/api-candidate.json --fail-on breaking
