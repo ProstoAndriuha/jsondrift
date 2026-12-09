@@ -99,6 +99,18 @@ Ready-to-copy integrations in [`examples/`](./examples):
 - [`examples/pytest_api_contract.py`](./examples/pytest_api_contract.py) — pytest multi-sample contract test
 - [`examples/vitest_api_contract.ts`](./examples/vitest_api_contract.ts) — Vitest multi-sample contract test
 - [`examples/github_actions_pr_comment.yml`](./examples/github_actions_pr_comment.yml) — GitHub Actions workflow writing Markdown drift summaries
+- [`examples/gitlab_ci.yml`](./examples/gitlab_ci.yml) — GitLab CI job that fails on breaking drift
+- [`examples/pre_commit_config.yml`](./examples/pre_commit_config.yml) — local pre-commit hook that blocks commits on breaking drift
+
+Both examples compare a checked-in `fixtures/api-baseline.json` with
+`tmp/api-candidate.json`. Generate the candidate response before running the
+hook or CI job, or replace those paths with your own. In GitLab, add the job
+to `.gitlab-ci.yml` and make the candidate available in the job's workspace.
+
+For pre-commit, merge the example into `.pre-commit-config.yaml`, install
+`jsondrift` and `pre-commit` in your active Python environment, then run
+`pre-commit install`. The hook compares the same two paths on every commit
+instead of receiving the list of staged files.
 
 ## License
 
