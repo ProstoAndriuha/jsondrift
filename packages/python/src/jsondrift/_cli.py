@@ -27,7 +27,12 @@ def _should_fail(report: DriftReport, fail_on: str) -> bool:
     raise ValueError(f"Invalid --fail-on value: {fail_on!r}")
 
 
+def _add_quiet_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("-q", "--quiet", action="store_true", help="Suppress normal output; still show errors")
+
+
 def _add_common_diff_flags(parser: argparse.ArgumentParser) -> None:
+    _add_quiet_flag(parser)
     parser.add_argument("--ignore", action="append", default=[], dest="ignore_paths", help="JSON path pattern to ignore (repeatable)")
     parser.add_argument("--strict-numbers", action="store_true", help="Distinguish integer from number")
     parser.add_argument("--check-formats", action="store_true", help="Detect string formats (uuid, iso-datetime, iso-date, uri, email)")
@@ -61,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_infer.add_argument("samples", nargs="+", help="Paths to JSON sample files")
     p_infer.add_argument("--strict-numbers", action="store_true", help="Distinguish integer from number")
     p_infer.add_argument("--check-formats", action="store_true", help="Detect string formats")
+    _add_quiet_flag(p_infer)
 
     p_check = sub.add_parser("check", help="Validate candidate JSON against a saved SchemaNode JSON file")
     p_check.add_argument("schema", help="Path to schema JSON file")
@@ -81,7 +87,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 strict_numbers=args.strict_numbers,
                 check_formats=args.check_formats,
             )
-            print(json.dumps(schema, indent=2, ensure_ascii=False))
+            if not args.quiet:
+                print(json.dumps(schema, indent=2, ensure_ascii=False))
             return 0
 
         if args.command == "diff":
@@ -109,7 +116,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 allow_extra_fields=not args.disallow_extra_fields,
             )
 
-        print(format_report(report, args.output_format))
+        if not args.quiet:
+            print(format_report(report, args.output_format))
         return 1 if _should_fail(report, args.fail_on) else 0
     except (OSError, ValueError) as exc:
         print(f"jsondrift error: {exc}", file=sys.stderr)

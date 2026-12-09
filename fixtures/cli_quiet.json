@@ -1,0 +1,51 @@
+[
+  {
+    "name": "clean_diff_with_long_flag",
+    "command": "diff",
+    "candidate": "{\"id\":2}",
+    "flags": ["--quiet"],
+    "exit_code": 0
+  },
+  {
+    "name": "breaking_diff_with_short_flag_and_json_format",
+    "command": "diff",
+    "candidate": "{\"id\":\"changed\"}",
+    "flags": ["-q", "--format", "json"],
+    "exit_code": 1
+  },
+  {
+    "name": "breaking_diff_with_fail_on_none",
+    "command": "diff",
+    "candidate": "{\"id\":\"changed\"}",
+    "flags": ["--quiet", "--fail-on", "none"],
+    "exit_code": 0
+  },
+  {
+    "name": "breaking_check_with_long_flag",
+    "command": "check",
+    "candidate": "{\"id\":\"changed\"}",
+    "flags": ["--quiet"],
+    "exit_code": 1
+  },
+  {
+    "name": "malformed_json_still_reports_error",
+    "command": "diff",
+    "candidate": "{",
+    "flags": ["-q"],
+    "exit_code": 2
+  },
+  {
+    "name": "infer_without_emitting_schema",
+    "command": "infer",
+    "candidate": "{\"id\":2}",
+    "flags": ["--quiet"],
+    "exit_code": 0
+  },
+  {
+    "name": "infer_still_parses_samples",
+    "command": "infer",
+    "candidate": "{",
+    "flags": ["-q"],
+    "exit_code": 2
+  }
+]
