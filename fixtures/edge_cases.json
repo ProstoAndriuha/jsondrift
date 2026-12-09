@@ -507,5 +507,98 @@
         }
       ]
     }
+  },
+  {
+    "name": "nested_array_of_objects_field_type_change",
+    "baseline": {"orders": [{"id": 1, "items": [{"qty": 2, "sku": "a"}]}, {"id": 2, "items": [{"qty": 3, "sku": "b"}]}]},
+    "candidate": {"orders": [{"id": 1, "items": [{"qty": "2", "sku": "a"}]}, {"id": 2, "items": [{"qty": "3", "sku": "b"}]}]},
+    "expected": {
+      "has_drift": true, "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [{ "path": "$.orders[*].items[*].qty", "kind": "type_changed", "severity": "breaking", "expected": "number", "actual": "string", "message": "Type changed at $.orders[*].items[*].qty: expected number, got string" }]
+    }
+  },
+  {
+    "name": "deeply_nested_array_element_type_change",
+    "baseline": {"matrix": [[[1, 2]], [[3]]]},
+    "candidate": {"matrix": [[["1", "2"]], [["3"]]]},
+    "expected": {
+      "has_drift": true, "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [{ "path": "$.matrix[*][*][*]", "kind": "type_changed", "severity": "breaking", "expected": "number", "actual": "string", "message": "Type changed at $.matrix[*][*][*]: expected number, got string" }]
+    }
+  },
+  {
+    "name": "nested_array_object_field_became_optional",
+    "baseline": {"orders": [{"id": 1, "items": [{"discount": 5, "sku": "a"}]}, {"id": 2, "items": [{"discount": 10, "sku": "b"}]}]},
+    "candidate": {"orders": [{"id": 1, "items": [{"discount": 5, "sku": "a"}]}, {"id": 2, "items": [{"sku": "b"}]}]},
+    "expected": {
+      "has_drift": true, "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [{ "path": "$.orders[*].items[*].discount", "kind": "became_optional", "severity": "breaking", "expected": "number", "actual": "number", "message": "Required field became optional at $.orders[*].items[*].discount" }]
+    }
+  },
+  {
+    "name": "nested_array_of_objects_mixed_element_union_type_change",
+    "baseline": {"orders": [{"id": 1, "items": [{"qty": 2, "sku": "a"}]}, {"id": 2, "items": [{"qty": 3, "sku": "b"}]}]},
+    "candidate": {"orders": [{"id": 1, "items": [{"qty": "2", "sku": "a"}]}, {"id": 2, "items": [{"qty": 3, "sku": "b"}]}]},
+    "expected": {
+      "has_drift": true, "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [{ "path": "$.orders[*].items[*].qty", "kind": "type_changed", "severity": "breaking", "expected": "number", "actual": "number | string", "message": "Type changed at $.orders[*].items[*].qty: expected number, got number | string" }]
+    }
+  },
+  {
+    "name": "nested_array_nullable_field_became_null",
+    "baseline": {"users": [{"bio": "hello", "id": 1}, {"bio": "world", "id": 2}]},
+    "candidate": {"users": [{"bio": null, "id": 1}, {"bio": "world", "id": 2}]},
+    "expected": {
+      "has_drift": true, "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [{ "path": "$.users[*].bio", "kind": "became_null", "severity": "breaking", "expected": "string", "actual": "null | string", "message": "Value became null at $.users[*].bio: expected string, got null | string" }]
+    }
+  },
+  {
+    "name": "null_field_became_non_null_warning",
+    "baseline": {"user": {"bio": null, "id": 1}},
+    "candidate": {"user": {"bio": "hello", "id": 1}},
+    "expected": {
+      "has_drift": true, "has_breaking": false,
+      "summary": { "total": 1, "breaking": 0, "warning": 1, "non_breaking": 0 },
+      "changes": [{ "path": "$.user.bio", "kind": "became_non_null", "severity": "warning", "expected": "null", "actual": "string", "message": "Null field populated at $.user.bio: expected null, got string" }]
+    }
+  },
+  {
+    "name": "nullable_field_missing_is_field_removed",
+    "baseline": {"profile": {"id": 1, "nickname": null}},
+    "candidate": {"profile": {"id": 1}},
+    "expected": {
+      "has_drift": true, "has_breaking": true,
+      "summary": { "total": 1, "breaking": 1, "warning": 0, "non_breaking": 0 },
+      "changes": [{ "path": "$.profile.nickname", "kind": "field_removed", "severity": "breaking", "expected": "null", "actual": null, "message": "Field removed at $.profile.nickname (was null)" }]
+    }
+  },
+  {
+    "name": "missing_field_added_as_null_is_field_added",
+    "baseline": {"profile": {"id": 1}},
+    "candidate": {"profile": {"id": 1, "nickname": null}},
+    "expected": {
+      "has_drift": true, "has_breaking": false,
+      "summary": { "total": 1, "breaking": 0, "warning": 0, "non_breaking": 1 },
+      "changes": [{ "path": "$.profile.nickname", "kind": "field_added", "severity": "non_breaking", "expected": null, "actual": "null", "message": "Field added at $.profile.nickname (null)" }]
+    }
+  },
+  {
+    "name": "multi_sample_nullable_nested_array_no_false_positive",
+    "samples": [
+      {"users": [{"bio": null, "id": 1}]},
+      {"users": [{"bio": "hello", "id": 2}]}
+    ],
+    "candidate": {"users": [{"bio": null, "id": 3}, {"bio": "world", "id": 4}]},
+    "expected": {
+      "has_drift": false, "has_breaking": false,
+      "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
+      "changes": []
+    }
   }
 ]
