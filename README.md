@@ -81,6 +81,14 @@ jsondrift infer sample1.json sample2.json --strict-numbers --check-formats > sch
 jsondrift check schema.json candidate.json --format markdown
 ```
 
+Use `-q` / `--quiet` when a script only needs the exit status. It suppresses
+reports from `diff` and `check` and schema output from `infer`, without changing
+exit codes or hiding errors.
+
+```bash
+jsondrift diff baseline.json candidate.json --quiet --fail-on breaking
+```
+
 ### GitHub Actions CI Example
 
 ```yaml

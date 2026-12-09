@@ -29,7 +29,7 @@ function usage(): string {
   return [
     "Usage:",
     "  jsondrift diff <baseline> <candidate> [options]",
-    "  jsondrift infer <sample1> [sample2 ...] [--strict-numbers] [--check-formats]",
+    "  jsondrift infer <sample1> [sample2 ...] [--strict-numbers] [--check-formats] [--quiet]",
     "  jsondrift check <schema> <candidate> [options]",
     "",
     "Options:",
@@ -40,6 +40,7 @@ function usage(): string {
     "  --disallow-extra-fields      Treat newly added fields as breaking",
     "  --fail-on <mode>             breaking | warning | any | none (default: breaking)",
     "  --format <fmt>               text | markdown | json (default: text)",
+    "  -q, --quiet                  Suppress normal output; still show errors",
   ].join("\n");
 }
 
@@ -69,10 +70,13 @@ export function runCli(
   let allowExtraFields = true;
   let failOn: FailOn = "breaking";
   let format: ReportFormat = "text";
+  let quiet = false;
 
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i]!;
-    if (arg === "--strict-numbers") {
+    if (arg === "-q" || arg === "--quiet") {
+      quiet = true;
+    } else if (arg === "--strict-numbers") {
       strictNumbers = true;
     } else if (arg === "--check-formats") {
       checkFormats = true;
@@ -117,7 +121,7 @@ export function runCli(
       }
       const samples = positionals.map((p) => loadJson(p));
       const schema = inferSchemaFromSamples(samples, { strictNumbers, checkFormats });
-      io.stdout(JSON.stringify(schema, null, 2));
+      if (!quiet) io.stdout(JSON.stringify(schema, null, 2));
       return 0;
     }
 
@@ -141,7 +145,7 @@ export function runCli(
         ? diff(first, candidate, diffOpts)
         : diffSchema(first as SchemaNode, candidate, diffOpts);
 
-    io.stdout(formatReport(report, format));
+    if (!quiet) io.stdout(formatReport(report, format));
     return shouldFail(report, failOn) ? 1 : 0;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

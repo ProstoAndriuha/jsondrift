@@ -76,3 +76,38 @@ def test_cli_diff_stdin(case, tmp_path, monkeypatch, capsys):
     else:
         assert captured.err == ""
         assert json.loads(captured.out)["has_breaking"] == (case["exit_code"] == 1)
+
+
+QUIET_CASES = json.loads(
+    (Path(__file__).resolve().parents[3] / "fixtures" / "cli_quiet.json").read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", QUIET_CASES, ids=lambda case: case["name"])
+def test_cli_quiet(case, tmp_path, capsys):
+    base = _write(tmp_path, "base.json", {"id": 1})
+    candidate = tmp_path / "candidate.json"
+    candidate.write_text(case["candidate"], encoding="utf-8")
+    command = case["command"]
+    if command == "check":
+        assert main(["infer", base]) == 0
+        schema = _write(tmp_path, "schema.json", json.loads(capsys.readouterr().out))
+        args = [schema, str(candidate)]
+    elif command == "infer":
+        args = [str(candidate)]
+    else:
+        args = [base, str(candidate)]
+
+    normal_flags = [flag for flag in case["flags"] if flag not in {"-q", "--quiet"}]
+    assert main([command, *args, *normal_flags]) == case["exit_code"]
+    normal = capsys.readouterr()
+
+    assert main([command, *args, *case["flags"]]) == case["exit_code"]
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == normal.err
+    if case["exit_code"] == 2:
+        assert "jsondrift error:" in captured.err
+    else:
+        assert normal.out
+        assert captured.err == ""

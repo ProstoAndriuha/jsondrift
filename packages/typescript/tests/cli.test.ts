@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,10 +7,14 @@ import { runCli } from "../src/cli-lib.js";
 const tempDirs: string[] = [];
 
 function makeFile(name: string, data: unknown): string {
+  return makeRawFile(name, JSON.stringify(data));
+}
+
+function makeRawFile(name: string, content: string): string {
   const dir = mkdtempSync(join(tmpdir(), "jsondrift-test-"));
   tempDirs.push(dir);
   const filePath = join(dir, name);
-  writeFileSync(filePath, JSON.stringify(data), "utf-8");
+  writeFileSync(filePath, content, "utf-8");
   return filePath;
 }
 
@@ -66,4 +70,46 @@ describe("jsondrift CLI", () => {
     expect(runCli(["diff", "/nonexistent/a.json", "/nonexistent/b.json"], cap6.io)).toBe(2);
     expect(cap6.err[0]).toContain("jsondrift error:");
   });
+});
+
+type QuietCase = {
+  name: string;
+  command: "diff" | "check" | "infer";
+  candidate: string;
+  flags: string[];
+  exit_code: number;
+};
+
+const quietCases = JSON.parse(
+  readFileSync(new URL("../../../fixtures/cli_quiet.json", import.meta.url), "utf-8"),
+) as QuietCase[];
+
+it.each(quietCases)("supports quiet mode: $name", (testCase) => {
+  const base = makeFile("base.json", { id: 1 });
+  const candidate = makeRawFile("candidate.json", testCase.candidate);
+  const { command } = testCase;
+  const cap = captureIo();
+  let args: string[];
+  if (command === "check") {
+    const infer = captureIo();
+    expect(runCli(["infer", base], infer.io)).toBe(0);
+    const schema = makeRawFile("schema.json", infer.out.join("\n"));
+    args = [schema, candidate];
+  } else {
+    args = command === "infer" ? [candidate] : [base, candidate];
+  }
+
+  const normal = captureIo();
+  const normalFlags = testCase.flags.filter((flag) => flag !== "-q" && flag !== "--quiet");
+  expect(runCli([command, ...args, ...normalFlags], normal.io)).toBe(testCase.exit_code);
+
+  expect(runCli([command, ...args, ...testCase.flags], cap.io)).toBe(testCase.exit_code);
+  expect(cap.out).toEqual([]);
+  expect(cap.err).toEqual(normal.err);
+  if (testCase.exit_code === 2) {
+    expect(cap.err[0]).toContain("jsondrift error:");
+  } else {
+    expect(normal.out).not.toEqual([]);
+    expect(cap.err).toEqual([]);
+  }
 });

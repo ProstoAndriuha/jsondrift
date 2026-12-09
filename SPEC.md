@@ -245,3 +245,13 @@ Rules:
   - No changes: `"### JSON Drift Report\n\nNo schema drift detected."`
   - With changes: Markdown heading, bullet summary, and GFM table with columns `Severity | Kind | Path | Message`.
 - Unknown format raises `ValueError` (Python) / `RangeError` (TypeScript).
+
+---
+
+## 8. Quiet CLI Output
+
+For `diff`, `check`, and `infer`, `-q` and `--quiet` suppress normal standard
+output (including formatted reports and inferred schemas), not error messages
+on standard error. Commands still read and process their inputs; the flag
+does not change exit codes or the effect of `--fail-on`. Explicit help
+output is not suppressed.
