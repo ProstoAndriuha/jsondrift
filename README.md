@@ -104,13 +104,39 @@ jsondrift diff baseline.json candidate.json --quiet --fail-on breaking
 
 Ready-to-copy integrations in [`examples/`](./examples):
 
-- [`examples/pytest_api_contract.py`](./examples/pytest_api_contract.py) — pytest multi-sample contract test
-- [`examples/vitest_api_contract.ts`](./examples/vitest_api_contract.ts) — Vitest multi-sample contract test
+- [`examples/pytest_api_contract.py`](./examples/pytest_api_contract.py) — FastAPI response contract test with pytest
+- [`examples/vitest_api_contract.test.ts`](./examples/vitest_api_contract.test.ts) — Express response contract test with Vitest
 - [`examples/github_actions_pr_comment.yml`](./examples/github_actions_pr_comment.yml) — GitHub Actions workflow writing Markdown drift summaries
 - [`examples/gitlab_ci.yml`](./examples/gitlab_ci.yml) — GitLab CI job that fails on breaking drift
 - [`examples/pre_commit_config.yml`](./examples/pre_commit_config.yml) — local pre-commit hook that blocks commits on breaking drift
 
-Both examples compare a checked-in `fixtures/api-baseline.json` with
+The FastAPI and Express recipes exercise real endpoints and show both a
+compatible response and a missing required field. Each recipe uses only local
+test endpoints. From the repository root, run the FastAPI recipe in an
+activated virtual environment:
+
+```bash
+python -m pip install ./packages/python fastapi httpx pytest
+python -m pytest examples/pytest_api_contract.py
+```
+
+For Express, build the local TypeScript package and copy
+`examples/vitest_api_contract.test.ts` to a separate Node project:
+
+```bash
+npm ci --prefix packages/typescript
+npm run build --prefix packages/typescript
+```
+
+In that project, install the local package and the example's dependencies:
+
+```bash
+npm install /path/to/jsondrift/packages/typescript express supertest
+npm install -D vitest@^2
+npx vitest run vitest_api_contract.test.ts
+```
+
+The GitLab and pre-commit examples compare a checked-in `fixtures/api-baseline.json` with
 `tmp/api-candidate.json`. Generate the candidate response before running the
 hook or CI job, or replace those paths with your own. In GitLab, add the job
 to `.gitlab-ci.yml` and make the candidate available in the job's workspace.
