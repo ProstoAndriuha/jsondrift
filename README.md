@@ -47,6 +47,15 @@ schema = infer_schema_from_samples([
 report = diff_schema(schema, {"id": 3, "bio": "world"})
 ```
 
+In a test, `assert_no_drift` keeps the report boilerplate out of the test and puts every drifted path in the assertion message:
+
+```python
+from jsondrift.pytest import assert_no_drift
+
+def test_users_endpoint(client):
+    assert_no_drift(samples=RECORDED, response_json=client.get("/users/1").json())
+```
+
 ### TypeScript / JavaScript
 
 ```ts

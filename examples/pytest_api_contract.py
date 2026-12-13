@@ -1,26 +1,10 @@
 """Drop-in pytest helper for guarding API responses against contract drift."""
 
-from typing import Any, Sequence
+from typing import Any
 
-from jsondrift import diff_schema, format_report, infer_schema_from_samples
+import pytest
 
-
-def assert_no_contract_drift(
-    baseline_samples: Sequence[Any],
-    candidate_payload: Any,
-    *,
-    ignore_paths: Sequence[str] = ("$..request_id", "$.timestamp"),
-    check_formats: bool = True,
-) -> None:
-    """Assert that a candidate API response has no breaking contract drift."""
-    schema = infer_schema_from_samples(baseline_samples, check_formats=check_formats)
-    report = diff_schema(
-        schema,
-        candidate_payload,
-        ignore_paths=ignore_paths,
-        check_formats=check_formats,
-    )
-    assert not report.has_breaking, format_report(report, "text")
+from jsondrift.pytest import assert_no_drift
 
 
 def test_users_endpoint_contract() -> None:
@@ -34,4 +18,15 @@ def test_users_endpoint_contract() -> None:
         "bio": "Designer",
         "timestamp": "2026-12-06T09:00:00Z",
     }
-    assert_no_contract_drift(baseline_samples, live_response)
+    assert_no_drift(
+        samples=baseline_samples,
+        response_json=live_response,
+        ignore_paths=("$..request_id", "$.timestamp"),
+        check_formats=True,
+    )
+
+
+def test_a_breaking_change_is_reported_by_path() -> None:
+    baseline_samples = [{"id": 1, "email": "alice@example.com"}]
+    with pytest.raises(AssertionError, match=r"\$\.id: type_changed \(breaking\) number -> string"):
+        assert_no_drift(samples=baseline_samples, response_json={"id": "999", "email": "carol@example.com"})
