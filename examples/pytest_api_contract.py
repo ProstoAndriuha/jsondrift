@@ -1,30 +1,12 @@
 """FastAPI recipe for guarding an HTTP response against contract drift."""
 
-from typing import Any, Sequence
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from jsondrift import diff_schema, format_report, infer_schema_from_samples
-
-
-def assert_no_contract_drift(
-    baseline_samples: Sequence[Any],
-    candidate_payload: Any,
-    *,
-    ignore_paths: Sequence[str] = ("$..request_id", "$.timestamp"),
-    check_formats: bool = True,
-) -> None:
-    """Assert that a candidate API response has no breaking contract drift."""
-    schema = infer_schema_from_samples(baseline_samples, check_formats=check_formats)
-    report = diff_schema(
-        schema,
-        candidate_payload,
-        ignore_paths=ignore_paths,
-        check_formats=check_formats,
-    )
-    assert not report.has_breaking, format_report(report, "text")
+from jsondrift.pytest import assert_no_drift
 
 
 @pytest.mark.parametrize("breaking", [False, True])
@@ -37,7 +19,7 @@ def test_users_endpoint_contract(breaking: bool) -> None:
 
     @app.get("/users/999")
     def get_user() -> dict[str, Any]:
-        payload = {
+        payload: dict[str, Any] = {
             "id": 999,
             "bio": "Designer",
             "timestamp": "2026-12-06T09:00:00Z",
@@ -52,6 +34,16 @@ def test_users_endpoint_contract(breaking: bool) -> None:
 
     if breaking:
         with pytest.raises(AssertionError, match=r"\$\.email"):
-            assert_no_contract_drift(baseline_samples, response.json())
+            assert_no_drift(
+                samples=baseline_samples,
+                response_json=response.json(),
+                ignore_paths=("$..request_id", "$.timestamp"),
+                check_formats=True,
+            )
     else:
-        assert_no_contract_drift(baseline_samples, response.json())
+        assert_no_drift(
+            samples=baseline_samples,
+            response_json=response.json(),
+            ignore_paths=("$..request_id", "$.timestamp"),
+            check_formats=True,
+        )
