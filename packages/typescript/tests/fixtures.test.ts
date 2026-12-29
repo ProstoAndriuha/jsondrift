@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { diff, diffSchema, inferSchemaFromSamples, type DiffOptions, type DriftReport } from "../src/index.js";
+import { diff, diffSchema, formatReport, inferSchemaFromSamples, type DiffOptions, type DriftReport } from "../src/index.js";
 
 interface FixtureCase {
   name: string;
@@ -11,6 +11,7 @@ interface FixtureCase {
   candidate: unknown;
   options?: DiffOptions;
   expected: DriftReport;
+  github?: string;
 }
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,7 @@ for (const filename of ["basic.json", "edge_cases.json"] as const) {
             ? diffSchema(inferSchemaFromSamples(c.samples, opts), c.candidate, opts)
             : diff(c.baseline, c.candidate, opts);
         expect(report).toEqual(c.expected);
+        if (c.github !== undefined) expect(formatReport(report, "github")).toBe(c.github);
       });
     }
   });

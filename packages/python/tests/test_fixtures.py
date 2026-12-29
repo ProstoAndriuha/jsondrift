@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from jsondrift import diff, diff_schema, infer_schema_from_samples
+from jsondrift import diff, diff_schema, format_report, infer_schema_from_samples
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
 
@@ -56,3 +56,5 @@ def test_shared_fixture(case: dict[str, Any]) -> None:
         )
 
     assert report.to_dict() == case["expected"]
+    if "github" in case:
+        assert format_report(report, "github") == case["github"]

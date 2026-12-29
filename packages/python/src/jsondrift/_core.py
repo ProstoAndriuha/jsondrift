@@ -18,7 +18,7 @@ ChangeKind = Literal[
     "array_emptied",
     "array_populated",
 ]
-ReportFormat = Literal["text", "markdown", "json"]
+ReportFormat = Literal["text", "markdown", "json", "github"]
 SchemaNode = dict[str, Any]
 
 _IDENT_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
@@ -661,9 +661,18 @@ def format_report(
     report: DriftReport,
     format: ReportFormat = "text",
 ) -> str:
-    """Format a DriftReport as 'text', 'markdown', or 'json'."""
+    """Format a DriftReport as 'text', 'markdown', 'json', or 'github'."""
     if format == "json":
         return json.dumps(report.to_dict(), indent=2, ensure_ascii=False)
+    if format == "github":
+        commands = []
+        for change in report.changes:
+            if change.severity == "non_breaking":
+                continue
+            level = "error" if change.severity == "breaking" else "warning"
+            message = change.message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            commands.append(f"::{level}::{message}")
+        return "\n".join(commands)
     if format == "text":
         if not report.changes:
             return "No schema drift detected."

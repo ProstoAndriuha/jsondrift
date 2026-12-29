@@ -46,7 +46,7 @@ def _add_common_diff_flags(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--format",
-        choices=("text", "markdown", "json"),
+        choices=("text", "markdown", "json", "github"),
         default="text",
         dest="output_format",
         help="Report output format (default: text)",

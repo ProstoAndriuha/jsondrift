@@ -23,7 +23,7 @@ ChangeKind = Literal[
     "array_emptied",
     "array_populated",
 ]
-ReportFormat = Literal["text", "markdown", "json"]
+ReportFormat = Literal["text", "markdown", "json", "github"]
 SchemaNode = dict[str, Any]
 
 def infer_schema(
@@ -82,7 +82,7 @@ export type ChangeKind =
   | "format_changed"
   | "array_emptied"
   | "array_populated";
-export type ReportFormat = "text" | "markdown" | "json";
+export type ReportFormat = "text" | "markdown" | "json" | "github";
 
 export interface InferOptions {
   strictNumbers?: boolean;
@@ -244,6 +244,10 @@ Rules:
 - `"markdown"`:
   - No changes: `"### JSON Drift Report\n\nNo schema drift detected."`
   - With changes: Markdown heading, bullet summary, and GFM table with columns `Severity | Kind | Path | Message`.
+- `"github"`:
+  - Emit `::error::<message>` for breaking changes and `::warning::<message>` for warnings in report order.
+  - Skip non-breaking changes. Return an empty string if there are no annotations.
+  - Escape `%`, carriage return, and line feed as `%25`, `%0D`, and `%0A` respectively, then join commands with a single line feed.
 - Unknown format raises `ValueError` (Python) / `RangeError` (TypeScript).
 
 ---

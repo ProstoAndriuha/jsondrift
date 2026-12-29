@@ -9,7 +9,7 @@
 - **Zero runtime dependencies** in both Python and TypeScript (standard library only).
 - **100% cross-language parity** verified against shared fixtures (`SPEC.md`).
 - **Multi-sample schema inference** (`infer_schema_from_samples` / `inferSchemaFromSamples`) so optional or nullable baseline fields do not cause false positives.
-- **CI-ready CLI** with `--fail-on`, `--ignore` wildcards (`$.items[*].debug`, `$..timestamp`), and `text` / `markdown` / `json` outputs.
+- **CI-ready CLI** with `--fail-on`, `--ignore` wildcards (`$.items[*].debug`, `$..timestamp`), and `text` / `markdown` / `json` / `github` outputs.
 
 ## Installation
 
@@ -88,6 +88,8 @@ jsondrift infer sample1.json sample2.json --strict-numbers --check-formats > sch
 
 # Validate a candidate against a saved schema and emit Markdown for PR comments
 jsondrift check schema.json candidate.json --format markdown
+# Emit GitHub Actions errors and warnings on stdout; --fail-on controls exit status.
+jsondrift check schema.json candidate.json --format github
 ```
 
 Use `-q` / `--quiet` when a script only needs the exit status. It suppresses

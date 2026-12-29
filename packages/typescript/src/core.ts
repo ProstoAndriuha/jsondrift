@@ -11,7 +11,7 @@ export type ChangeKind =
   | "array_emptied"
   | "array_populated";
 
-export type ReportFormat = "text" | "markdown" | "json";
+export type ReportFormat = "text" | "markdown" | "json" | "github";
 
 export type SchemaNode =
   | { type: "null" }
@@ -731,10 +731,20 @@ function escapeMd(text: string): string {
   return text.replace(/\|/g, "\\|");
 }
 
-/** Format a DriftReport as 'text', 'markdown', or 'json'. */
+/** Format a DriftReport as 'text', 'markdown', 'json', or 'github'. */
 export function formatReport(report: DriftReport, format: ReportFormat = "text"): string {
   if (format === "json") {
     return JSON.stringify(report, null, 2);
+  }
+  if (format === "github") {
+    const commands: string[] = [];
+    for (const change of report.changes) {
+      if (change.severity === "non_breaking") continue;
+      const level = change.severity === "breaking" ? "error" : "warning";
+      const message = change.message.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+      commands.push(`::${level}::${message}`);
+    }
+    return commands.join("\n");
   }
   if (format === "text") {
     if (report.changes.length === 0) {
