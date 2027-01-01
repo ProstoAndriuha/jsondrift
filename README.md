@@ -83,6 +83,9 @@ const check = diffSchema(schema, { id: 3, bio: "world" });
 # Compare two payloads (exits 1 if breaking drift is found)
 jsondrift diff baseline.json candidate.json --ignore "$.meta.timestamp" --fail-on breaking
 
+# Add opt-in advisory rename hints (keeps field_removed/field_added & exit codes unchanged)
+jsondrift diff baseline.json candidate.json --detect-renames
+
 # Infer a schema from multiple samples
 jsondrift infer sample1.json sample2.json --strict-numbers --check-formats > schema.json
 

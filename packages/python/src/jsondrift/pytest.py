@@ -21,7 +21,10 @@ from ._core import DriftChange, DriftReport, diff, diff_schema, infer_schema_fro
 def _describe(change: DriftChange) -> str:
     expected = "-" if change.expected is None else change.expected
     actual = "-" if change.actual is None else change.actual
-    return f"  {change.path}: {change.kind} ({change.severity}) {expected} -> {actual}"
+    line = f"  {change.path}: {change.kind} ({change.severity}) {expected} -> {actual}"
+    if change.hint is not None:
+        line += f" (hint: {change.hint})"
+    return line
 
 
 def _failure_message(report: DriftReport) -> str:
@@ -45,6 +48,7 @@ def assert_no_drift(
     check_formats: bool = False,
     ignore_empty_arrays: bool = True,
     allow_extra_fields: bool = True,
+    detect_renames: bool = False,
     allow_warnings: bool = False,
 ) -> DriftReport:
     """Assert that ``response_json`` still fits ``baseline`` (one sample payload), ``samples``
@@ -65,6 +69,7 @@ def assert_no_drift(
         "check_formats": check_formats,
         "ignore_empty_arrays": ignore_empty_arrays,
         "allow_extra_fields": allow_extra_fields,
+        "detect_renames": detect_renames,
     }
     if schema is not None:
         report = diff_schema(schema, response_json, **options)

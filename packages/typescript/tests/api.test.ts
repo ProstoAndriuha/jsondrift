@@ -74,4 +74,36 @@ describe("jsondrift TypeScript API", () => {
     expect(md).toContain("| Severity | Kind | Path | Message |");
     expect(md).toContain("a\\|b");
   });
+
+  it("adds opt-in advisory rename hints without altering drift kinds or severity", () => {
+    const off = diff({ price: 100.5 }, { pricex: 101.0 });
+    expect(off.has_breaking).toBe(true);
+    expect(off.changes.every((c) => !("hint" in c))).toBe(true);
+
+    const on = diff({ price: 100.5 }, { pricex: 101.0 }, { detectRenames: true });
+    const onSnake = diff({ price: 100.5 }, { pricex: 101.0 }, { detect_renames: true });
+    expect(on).toEqual(onSnake);
+    expect(on.has_breaking).toBe(true);
+    expect(on.summary.total).toBe(2);
+    expect(on.summary.breaking).toBe(1);
+    expect(on.summary.non_breaking).toBe(1);
+
+    const expectedHint = "possible rename: $.price -> $.pricex";
+    expect(on.changes.map((c) => c.kind)).toEqual(["field_removed", "field_added"]);
+    expect(on.changes.every((c) => c.hint === expectedHint)).toBe(true);
+    expect(formatReport(on, "text")).toContain(`(hint: ${expectedHint})`);
+    expect(formatReport(on, "markdown")).toContain(`*(hint: ${expectedHint})*`);
+    expect(JSON.parse(formatReport(on, "json"))).toEqual(on);
+
+    // Mismatched type, parent, and low similarity must not produce hints
+    const diffType = diff({ price: 100 }, { pricex: "100" }, { detectRenames: true });
+    expect(diffType.changes.every((c) => c.hint === undefined)).toBe(true);
+    const diffParent = diff({ a: { price: 1 } }, { a: {}, pricex: 1 }, { detectRenames: true });
+    expect(diffParent.changes.every((c) => c.hint === undefined)).toBe(true);
+    const lowSim = diff({ user_id: 1 }, { item_id: 1 }, { detectRenames: true });
+    expect(lowSim.changes.every((c) => c.hint === undefined)).toBe(true);
+
+    const nested = diff({ quote: { price: 1.5 } }, { quote: { pricex: 2.5 } }, { detectRenames: true });
+    expect(nested.changes.every((c) => c.hint === "possible rename: $.quote.price -> $.quote.pricex")).toBe(true);
+  });
 });

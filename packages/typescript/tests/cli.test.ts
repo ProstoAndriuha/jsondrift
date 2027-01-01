@@ -188,3 +188,21 @@ it.each(quietCases)("supports quiet mode: $name", (testCase) => {
     expect(cap.err).toEqual([]);
   }
 });
+
+it("emits opt-in rename hints only when --detect-renames is passed", () => {
+  const base = makeFile("rename-base.json", { price: 100.5 });
+  const cand = makeFile("rename-cand.json", { pricex: 101.0 });
+
+  const off = captureIo();
+  expect(runCli(["diff", base, cand, "--format", "json"], off.io)).toBe(1);
+  const offReport = JSON.parse(off.out.join("\n")) as { changes: Record<string, unknown>[] };
+  expect(offReport.changes.every((c) => !("hint" in c))).toBe(true);
+
+  const on = captureIo();
+  expect(runCli(["diff", base, cand, "--detect-renames", "--format", "json"], on.io)).toBe(1);
+  const onReport = JSON.parse(on.out.join("\n")) as {
+    changes: { kind: string; hint?: string }[];
+  };
+  expect(onReport.changes.map((c) => c.kind)).toEqual(["field_removed", "field_added"]);
+  expect(onReport.changes.every((c) => c.hint === "possible rename: $.price -> $.pricex")).toBe(true);
+});

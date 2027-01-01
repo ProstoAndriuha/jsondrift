@@ -63,9 +63,10 @@ class DriftChange:
     expected: Optional[str]
     actual: Optional[str]
     message: str
+    hint: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "path": self.path,
             "kind": self.kind,
             "severity": self.severity,
@@ -73,6 +74,9 @@ class DriftChange:
             "actual": self.actual,
             "message": self.message,
         }
+        if self.hint is not None:
+            out["hint"] = self.hint
+        return out
 
 
 @dataclass(frozen=True)
@@ -573,6 +577,113 @@ def _diff_nodes(
                 )
 
 
+def _split_parent_and_key(path: str) -> Optional[tuple[str, str]]:
+    if path.endswith('"]'):
+        idx = path.rfind('["')
+        if idx <= 0:
+            return None
+        try:
+            key = json.loads(path[idx + 1 : -1])
+        except ValueError:
+            return None
+        if not isinstance(key, str):
+            return None
+        return path[:idx], key
+    dot = path.rfind(".")
+    if dot <= 0:
+        return None
+    key = path[dot + 1 :]
+    if not _IDENT_RE.fullmatch(key):
+        return None
+    return path[:dot], key
+
+
+def _levenshtein(a: str, b: str) -> int:
+    if a == b:
+        return 0
+    if not a:
+        return len(b)
+    if not b:
+        return len(a)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, start=1):
+        curr = [i]
+        for j, cb in enumerate(b, start=1):
+            cost = 0 if ca == cb else 1
+            curr.append(min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost))
+        prev = curr
+    return prev[-1]
+
+
+def _rename_similarity(a: str, b: str) -> float:
+    la = a.lower()
+    lb = b.lower()
+    max_len = max(len(la), len(lb))
+    if max_len == 0:
+        return 0.0
+    return 1.0 - (_levenshtein(la, lb) / max_len)
+
+
+def _annotate_rename_hints(changes: list[DriftChange], threshold: float = 0.6) -> list[DriftChange]:
+    removed: list[tuple[int, str, str, str]] = []
+    added: list[tuple[int, str, str, str]] = []
+    for idx, ch in enumerate(changes):
+        if ch.kind == "field_removed" and ch.expected is not None:
+            parts = _split_parent_and_key(ch.path)
+            if parts is not None:
+                removed.append((idx, parts[0], parts[1], ch.expected))
+        elif ch.kind == "field_added" and ch.actual is not None:
+            parts = _split_parent_and_key(ch.path)
+            if parts is not None:
+                added.append((idx, parts[0], parts[1], ch.actual))
+
+    if not removed or not added:
+        return changes
+
+    candidates: list[tuple[float, str, str, int, int]] = []
+    for r_idx, r_parent, r_key, r_type in removed:
+        for a_idx, a_parent, a_key, a_type in added:
+            if r_parent != a_parent or r_type != a_type:
+                continue
+            score = _rename_similarity(r_key, a_key)
+            if score >= threshold:
+                candidates.append((score, changes[r_idx].path, changes[a_idx].path, r_idx, a_idx))
+
+    if not candidates:
+        return changes
+
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    used_removed: set[int] = set()
+    used_added: set[int] = set()
+    hints: dict[int, str] = {}
+    for _, r_path, a_path, r_idx, a_idx in candidates:
+        if r_idx in used_removed or a_idx in used_added:
+            continue
+        used_removed.add(r_idx)
+        used_added.add(a_idx)
+        hint = f"possible rename: {r_path} -> {a_path}"
+        hints[r_idx] = hint
+        hints[a_idx] = hint
+
+    if not hints:
+        return changes
+
+    return [
+        DriftChange(
+            path=ch.path,
+            kind=ch.kind,
+            severity=ch.severity,
+            expected=ch.expected,
+            actual=ch.actual,
+            message=ch.message,
+            hint=hints[idx],
+        )
+        if idx in hints
+        else ch
+        for idx, ch in enumerate(changes)
+    ]
+
+
 def _validate_schema_node(schema: Any) -> SchemaNode:
     if not isinstance(schema, dict) or not isinstance(schema.get("type"), str):
         raise ValueError("schema must be a valid SchemaNode dict with a string 'type'")
@@ -588,6 +699,7 @@ def diff_schema(
     check_formats: bool = False,
     ignore_empty_arrays: bool = True,
     allow_extra_fields: bool = True,
+    detect_renames: bool = False,
 ) -> DriftReport:
     """Compare a candidate payload against a pre-inferred SchemaNode."""
     base_node = _validate_schema_node(schema)
@@ -609,6 +721,8 @@ def diff_schema(
         changes,
     )
     changes.sort(key=lambda c: (c.path, c.kind))
+    if detect_renames:
+        changes = _annotate_rename_hints(changes)
     breaking = sum(1 for c in changes if c.severity == "breaking")
     warning = sum(1 for c in changes if c.severity == "warning")
     non_breaking = sum(1 for c in changes if c.severity == "non_breaking")
@@ -635,6 +749,7 @@ def diff(
     check_formats: bool = False,
     ignore_empty_arrays: bool = True,
     allow_extra_fields: bool = True,
+    detect_renames: bool = False,
 ) -> DriftReport:
     """Infer schema from baseline and detect drift in candidate."""
     schema = infer_schema(
@@ -650,6 +765,7 @@ def diff(
         check_formats=check_formats,
         ignore_empty_arrays=ignore_empty_arrays,
         allow_extra_fields=allow_extra_fields,
+        detect_renames=detect_renames,
     )
 
 
@@ -673,7 +789,10 @@ def format_report(
             f"({s.breaking} breaking, {s.warning} warning, {s.non_breaking} non-breaking)"
         ]
         for change in report.changes:
-            lines.append(f"  [{change.severity.upper()}] {change.kind}: {change.message}")
+            line = f"  [{change.severity.upper()}] {change.kind}: {change.message}"
+            if change.hint is not None:
+                line += f" (hint: {change.hint})"
+            lines.append(line)
         return "\n".join(lines)
     if format == "markdown":
         if not report.changes:
@@ -688,8 +807,11 @@ def format_report(
             "| --- | --- | --- | --- |",
         ]
         for change in report.changes:
+            msg = change.message
+            if change.hint is not None:
+                msg += f" *(hint: {change.hint})*"
             lines.append(
-                f"| `{change.severity}` | `{change.kind}` | `{_escape_md(change.path)}` | {_escape_md(change.message)} |"
+                f"| `{change.severity}` | `{change.kind}` | `{_escape_md(change.path)}` | {_escape_md(msg)} |"
             )
         return "\n".join(lines)
     raise ValueError(f"Unsupported report format: {format!r}")

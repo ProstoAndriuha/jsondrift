@@ -38,6 +38,7 @@ function usage(): string {
     "  --check-formats              Detect string formats",
     "  --no-ignore-empty-arrays     Report empty/populated array transitions",
     "  --disallow-extra-fields      Treat newly added fields as breaking",
+    "  --detect-renames             Add advisory possible-rename hints",
     "  --fail-on <mode>             breaking | warning | any | none (default: breaking)",
     "  --format <fmt>               text | markdown | json (default: text)",
     "  -q, --quiet                  Suppress normal output; still show errors",
@@ -68,6 +69,7 @@ export function runCli(
   let checkFormats = false;
   let ignoreEmptyArrays = true;
   let allowExtraFields = true;
+  let detectRenames = false;
   let failOn: FailOn = "breaking";
   let format: ReportFormat = "text";
   let quiet = false;
@@ -84,6 +86,8 @@ export function runCli(
       ignoreEmptyArrays = false;
     } else if (arg === "--disallow-extra-fields") {
       allowExtraFields = false;
+    } else if (arg === "--detect-renames") {
+      detectRenames = true;
     } else if (arg === "--ignore") {
       const next = argv[++i];
       if (next === undefined) {
@@ -138,6 +142,7 @@ export function runCli(
       checkFormats,
       ignoreEmptyArrays,
       allowExtraFields,
+      detectRenames,
     };
 
     const report =

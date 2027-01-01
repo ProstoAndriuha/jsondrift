@@ -37,6 +37,8 @@ export interface DiffOptions extends InferOptions {
   ignore_empty_arrays?: boolean;
   allowExtraFields?: boolean;
   allow_extra_fields?: boolean;
+  detectRenames?: boolean;
+  detect_renames?: boolean;
 }
 
 export interface DriftChange {
@@ -46,6 +48,7 @@ export interface DriftChange {
   expected: string | null;
   actual: string | null;
   message: string;
+  hint?: string;
 }
 
 export interface DriftSummary {
@@ -634,6 +637,103 @@ function diffNodes(
   }
 }
 
+function splitParentAndKey(path: string): [string, string] | null {
+  if (path.endsWith('"]')) {
+    const idx = path.lastIndexOf('["');
+    if (idx <= 0) return null;
+    try {
+      const key = JSON.parse(path.slice(idx + 1, -1)) as unknown;
+      if (typeof key !== "string") return null;
+      return [path.slice(0, idx), key];
+    } catch {
+      return null;
+    }
+  }
+  const dot = path.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const key = path.slice(dot + 1);
+  if (!IDENT_RE.test(key)) return null;
+  return [path.slice(0, dot), key];
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  const aChars = Array.from(a);
+  const bChars = Array.from(b);
+  let prev = Array.from({ length: bChars.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= aChars.length; i += 1) {
+    const curr: number[] = [i];
+    const ca = aChars[i - 1]!;
+    for (let j = 1; j <= bChars.length; j += 1) {
+      const cost = ca === bChars[j - 1]! ? 0 : 1;
+      curr.push(Math.min(curr[j - 1]! + 1, prev[j]! + 1, prev[j - 1]! + cost));
+    }
+    prev = curr;
+  }
+  return prev[bChars.length]!;
+}
+
+function renameSimilarity(a: string, b: string): number {
+  const la = a.toLowerCase();
+  const lb = b.toLowerCase();
+  const maxLen = Math.max(Array.from(la).length, Array.from(lb).length);
+  if (maxLen === 0) return 0;
+  return 1 - levenshtein(la, lb) / maxLen;
+}
+
+function annotateRenameHints(changes: DriftChange[], threshold = 0.6): DriftChange[] {
+  const removed: Array<[number, string, string, string]> = [];
+  const added: Array<[number, string, string, string]> = [];
+  for (let idx = 0; idx < changes.length; idx += 1) {
+    const ch = changes[idx]!;
+    if (ch.kind === "field_removed" && ch.expected !== null) {
+      const parts = splitParentAndKey(ch.path);
+      if (parts !== null) removed.push([idx, parts[0], parts[1], ch.expected]);
+    } else if (ch.kind === "field_added" && ch.actual !== null) {
+      const parts = splitParentAndKey(ch.path);
+      if (parts !== null) added.push([idx, parts[0], parts[1], ch.actual]);
+    }
+  }
+  if (removed.length === 0 || added.length === 0) return changes;
+
+  const candidates: Array<[number, string, string, number, number]> = [];
+  for (const [rIdx, rParent, rKey, rType] of removed) {
+    for (const [aIdx, aParent, aKey, aType] of added) {
+      if (rParent !== aParent || rType !== aType) continue;
+      const score = renameSimilarity(rKey, aKey);
+      if (score >= threshold) {
+        candidates.push([score, changes[rIdx]!.path, changes[aIdx]!.path, rIdx, aIdx]);
+      }
+    }
+  }
+  if (candidates.length === 0) return changes;
+
+  candidates.sort(
+    (x, y) =>
+      y[0] - x[0] || compareCodePoints(x[1], y[1]) || compareCodePoints(x[2], y[2]),
+  );
+
+  const usedRemoved = new Set<number>();
+  const usedAdded = new Set<number>();
+  const hints = new Map<number, string>();
+  for (const [, rPath, aPath, rIdx, aIdx] of candidates) {
+    if (usedRemoved.has(rIdx) || usedAdded.has(aIdx)) continue;
+    usedRemoved.add(rIdx);
+    usedAdded.add(aIdx);
+    const hint = `possible rename: ${rPath} -> ${aPath}`;
+    hints.set(rIdx, hint);
+    hints.set(aIdx, hint);
+  }
+  if (hints.size === 0) return changes;
+
+  return changes.map((ch, idx) => {
+    const hint = hints.get(idx);
+    return hint !== undefined ? { ...ch, hint } : ch;
+  });
+}
+
 function validateSchemaNode(schema: unknown): SchemaNode {
   if (!isPlainObject(schema) || typeof schema.type !== "string") {
     throw new RangeError("schema must be a valid SchemaNode object with a string 'type'");
@@ -672,6 +772,12 @@ export function diffSchema(
     true,
     "allowExtraFields",
   );
+  const detectRenames = resolveBoolOption(
+    options.detectRenames,
+    options.detect_renames,
+    false,
+    "detectRenames",
+  );
   const ignorePaths = resolveArrayOption(
     options.ignorePaths,
     options.ignore_paths,
@@ -695,25 +801,27 @@ export function diffSchema(
 
   changes.sort((a, b) => compareCodePoints(a.path, b.path) || compareCodePoints(a.kind, b.kind));
 
+  const finalChanges = detectRenames ? annotateRenameHints(changes) : changes;
+
   let breaking = 0;
   let warning = 0;
   let nonBreaking = 0;
-  for (const c of changes) {
+  for (const c of finalChanges) {
     if (c.severity === "breaking") breaking += 1;
     else if (c.severity === "warning") warning += 1;
     else nonBreaking += 1;
   }
 
   return {
-    has_drift: changes.length > 0,
+    has_drift: finalChanges.length > 0,
     has_breaking: breaking > 0,
     summary: {
-      total: changes.length,
+      total: finalChanges.length,
       breaking,
       warning,
       non_breaking: nonBreaking,
     },
-    changes,
+    changes: finalChanges,
   };
 }
 
@@ -745,7 +853,10 @@ export function formatReport(report: DriftReport, format: ReportFormat = "text")
       `Schema drift detected: ${s.total} change(s) (${s.breaking} breaking, ${s.warning} warning, ${s.non_breaking} non-breaking)`,
     ];
     for (const change of report.changes) {
-      lines.push(`  [${change.severity.toUpperCase()}] ${change.kind}: ${change.message}`);
+      const hintSuffix = change.hint !== undefined ? ` (hint: ${change.hint})` : "";
+      lines.push(
+        `  [${change.severity.toUpperCase()}] ${change.kind}: ${change.message}${hintSuffix}`,
+      );
     }
     return lines.join("\n");
   }
@@ -763,8 +874,12 @@ export function formatReport(report: DriftReport, format: ReportFormat = "text")
       "| --- | --- | --- | --- |",
     ];
     for (const change of report.changes) {
+      const msg =
+        change.hint !== undefined
+          ? `${change.message} *(hint: ${change.hint})*`
+          : change.message;
       lines.push(
-        `| \`${change.severity}\` | \`${change.kind}\` | \`${escapeMd(change.path)}\` | ${escapeMd(change.message)} |`,
+        `| \`${change.severity}\` | \`${change.kind}\` | \`${escapeMd(change.path)}\` | ${escapeMd(msg)} |`,
       );
     }
     return lines.join("\n");

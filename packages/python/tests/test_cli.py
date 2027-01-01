@@ -183,3 +183,17 @@ def test_cli_quiet(case, tmp_path, capsys):
     else:
         assert normal.out
         assert captured.err == ""
+
+
+def test_cli_detect_renames_opt_in(tmp_path: Path, capsys) -> None:
+    base = _write(tmp_path, "base.json", {"price": 100.5})
+    cand = _write(tmp_path, "cand.json", {"pricex": 101.0})
+
+    assert main(["diff", base, cand, "--format", "json"]) == 1
+    off_report = json.loads(capsys.readouterr().out)
+    assert all("hint" not in c for c in off_report["changes"])
+
+    assert main(["diff", base, cand, "--detect-renames", "--format", "json"]) == 1
+    on_report = json.loads(capsys.readouterr().out)
+    assert [c["kind"] for c in on_report["changes"]] == ["field_removed", "field_added"]
+    assert all(c["hint"] == "possible rename: $.price -> $.pricex" for c in on_report["changes"])

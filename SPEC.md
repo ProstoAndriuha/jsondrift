@@ -255,3 +255,16 @@ output (including formatted reports and inferred schemas), not error messages
 on standard error. Commands still read and process their inputs; the flag
 does not change exit codes or the effect of `--fail-on`. Explicit help
 output is not suppressed.
+
+---
+
+## 9. Opt-in Rename Hints (`detect_renames` / `detectRenames` / `--detect-renames`)
+
+Default: `false`. When disabled, `DriftChange` objects omit `hint` and behavior is unchanged.
+
+When enabled, `field_removed` and `field_added` remain separate changes with identical `kind`, `severity`, `summary`, `has_drift`, `has_breaking`, and CLI exit codes. In addition, pairs sharing the same parent object path and identical formatted type (`removed.expected == added.actual`) with normalized lowercased Levenshtein similarity `>= 0.6` are matched greedily 1-to-1 in descending score, ascending `(removed.path, added.path)` code-point order:
+
+- `hint = "possible rename: <removed.path> -> <added.path>"` on both matched changes.
+- `"json"` format includes `"hint"` only on matched changes.
+- `"text"` format appends ` (hint: <hint>)`.
+- `"markdown"` format appends ` *(hint: <hint>)*` to the `Message` column.

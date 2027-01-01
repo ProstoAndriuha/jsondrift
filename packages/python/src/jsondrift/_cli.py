@@ -38,6 +38,7 @@ def _add_common_diff_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--check-formats", action="store_true", help="Detect string formats (uuid, iso-datetime, iso-date, uri, email)")
     parser.add_argument("--no-ignore-empty-arrays", action="store_true", help="Report when arrays become empty or populated")
     parser.add_argument("--disallow-extra-fields", action="store_true", help="Treat newly added fields as breaking")
+    parser.add_argument("--detect-renames", action="store_true", help="Add advisory possible-rename hints for similar removed/added fields")
     parser.add_argument(
         "--fail-on",
         choices=("breaking", "warning", "any", "none"),
@@ -102,6 +103,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 check_formats=args.check_formats,
                 ignore_empty_arrays=not args.no_ignore_empty_arrays,
                 allow_extra_fields=not args.disallow_extra_fields,
+                detect_renames=args.detect_renames,
             )
         else:
             schema = _load_json(args.schema)
@@ -114,6 +116,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 check_formats=args.check_formats,
                 ignore_empty_arrays=not args.no_ignore_empty_arrays,
                 allow_extra_fields=not args.disallow_extra_fields,
+                detect_renames=args.detect_renames,
             )
 
         if not args.quiet:
