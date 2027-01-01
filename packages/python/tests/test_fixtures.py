@@ -4,7 +4,15 @@ from typing import Any
 
 import pytest
 
-from jsondrift import diff, diff_schema, infer_schema_from_samples
+from jsondrift import (
+    DriftChange,
+    DriftReport,
+    DriftSummary,
+    diff,
+    diff_schema,
+    format_report,
+    infer_schema_from_samples,
+)
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
 
@@ -18,6 +26,24 @@ ALL_CASES = [
     for fname in ("basic.json", "edge_cases.json")
     for case in _load_cases(fname)
 ]
+
+
+def test_github_annotation_escapes_raw_cr_and_lf() -> None:
+    change = DriftChange(
+        path="$.id",
+        kind="field_removed",
+        severity="breaking",
+        expected="string",
+        actual=None,
+        message="100% missing\rfield: id\nexpected: string",
+    )
+    report = DriftReport(
+        has_drift=True,
+        has_breaking=True,
+        summary=DriftSummary(total=1, breaking=1, warning=0, non_breaking=0),
+        changes=(change,),
+    )
+    assert format_report(report, "github") == "::error::100%25 missing%0Dfield: id%0Aexpected: string"
 
 
 @pytest.mark.parametrize("case", ALL_CASES)
@@ -56,3 +82,5 @@ def test_shared_fixture(case: dict[str, Any]) -> None:
         )
 
     assert report.to_dict() == case["expected"]
+    if "github" in case:
+        assert format_report(report, "github") == case["github"]

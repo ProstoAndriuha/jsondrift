@@ -34,6 +34,7 @@ for (const fpath of fixturePaths) {
       text: mod.formatReport(report, "text"),
       markdown: mod.formatReport(report, "markdown"),
       json: mod.formatReport(report, "json"),
+      github: mod.formatReport(report, "github"),
     };
   }
 }
@@ -99,13 +100,13 @@ def main() -> int:
             ts_entry = ts_results[key]
             py_dict = py_report.to_dict()
             assert py_dict == ts_entry["report"], f"Report mismatch on {key}"
-            for fmt in ("text", "markdown", "json"):
+            for fmt in ("text", "markdown", "json", "github"):
                 py_fmt = format_report(py_report, fmt)  # type: ignore[arg-type]
                 ts_fmt = ts_entry[fmt]
                 assert py_fmt == ts_fmt, f"Format '{fmt}' mismatch on {key}:\nPY:\n{py_fmt}\nTS:\n{ts_fmt}"
             checked += 1
 
-    print(f"Parity check PASSED: {checked} fixture cases matched byte-for-byte across Python and TypeScript (report + text/markdown/json).")
+    print(f"Parity check PASSED: {checked} fixture cases matched byte-for-byte across Python and TypeScript (report + text/markdown/json/github).")
     return 0
 
 

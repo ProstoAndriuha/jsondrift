@@ -40,7 +40,7 @@ function usage(): string {
     "  --disallow-extra-fields      Treat newly added fields as breaking",
     "  --detect-renames             Add advisory possible-rename hints",
     "  --fail-on <mode>             breaking | warning | any | none (default: breaking)",
-    "  --format <fmt>               text | markdown | json (default: text)",
+    "  --format <fmt>               text | markdown | json | github (default: text)",
     "  -q, --quiet                  Suppress normal output; still show errors",
   ].join("\n");
 }
@@ -104,7 +104,7 @@ export function runCli(
       failOn = next;
     } else if (arg === "--format") {
       const next = argv[++i];
-      if (next !== "text" && next !== "markdown" && next !== "json") {
+      if (next !== "text" && next !== "markdown" && next !== "json" && next !== "github") {
         io.stderr(`jsondrift error: invalid --format value '${String(next)}'`);
         return 2;
       }

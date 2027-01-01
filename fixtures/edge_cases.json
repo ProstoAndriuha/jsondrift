@@ -1,6 +1,7 @@
 [
   {
     "name": "strict_numbers_false_int_vs_float_ok",
+    "github": "",
     "baseline": { "count": 10, "amount": 5.0 },
     "candidate": { "count": 10.5, "amount": 5 },
     "options": { "strict_numbers": false },
@@ -600,5 +601,55 @@
       "summary": { "total": 0, "breaking": 0, "warning": 0, "non_breaking": 0 },
       "changes": []
     }
+  },
+  {
+    "name": "github_annotations_mixed_severities",
+    "baseline": {
+      "a%\r\n": 1,
+      "b": null
+    },
+    "candidate": {
+      "a%\r\n": "one",
+      "b": true,
+      "c": 3
+    },
+    "options": {},
+    "expected": {
+      "has_drift": true,
+      "has_breaking": true,
+      "summary": {
+        "total": 3,
+        "breaking": 1,
+        "warning": 1,
+        "non_breaking": 1
+      },
+      "changes": [
+        {
+          "path": "$.b",
+          "kind": "became_non_null",
+          "severity": "warning",
+          "expected": "null",
+          "actual": "boolean",
+          "message": "Null field populated at $.b: expected null, got boolean"
+        },
+        {
+          "path": "$.c",
+          "kind": "field_added",
+          "severity": "non_breaking",
+          "expected": null,
+          "actual": "number",
+          "message": "Field added at $.c (number)"
+        },
+        {
+          "path": "$[\"a%\\r\\n\"]",
+          "kind": "type_changed",
+          "severity": "breaking",
+          "expected": "number",
+          "actual": "string",
+          "message": "Type changed at $[\"a%\\r\\n\"]: expected number, got string"
+        }
+      ]
+    },
+    "github": "::warning::Null field populated at $.b: expected null, got boolean\n::error::Type changed at $[\"a%25\\r\\n\"]: expected number, got string"
   }
 ]
