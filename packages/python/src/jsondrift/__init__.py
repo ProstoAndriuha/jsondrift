@@ -11,6 +11,7 @@ from ._core import (
     format_report,
     infer_schema,
     infer_schema_from_samples,
+    to_openapi_components,
 )
 
 __version__ = "0.1.0"
@@ -29,4 +30,5 @@ __all__ = [
     "format_report",
     "infer_schema",
     "infer_schema_from_samples",
+    "to_openapi_components",
 ]

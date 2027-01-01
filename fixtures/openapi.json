@@ -1,0 +1,97 @@
+[
+  {
+    "name": "Order.v1",
+    "options": {"strict_numbers":true,"check_formats":true},
+    "samples": [{"id":1,"items":[],"when":"2026-01-03","reference":null},{"id":2,"items":[{"sku":"A"}],"reference":"PO"}],
+    "expected": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sku"
+            ]
+          }
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "when": {
+          "type": "string",
+          "x-jsondrift-format": "iso-date"
+        }
+      },
+      "required": [
+        "id",
+        "items",
+        "reference"
+      ]
+    }
+  },
+  {
+    "name": "Nested-list",
+    "options": {},
+    "samples": [[]],
+    "expected": {
+      "type": "array",
+      "items": {}
+    }
+  },
+  {
+    "name": "Measurements",
+    "options": {"strict_numbers":true},
+    "samples": [1,2.25],
+    "expected": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    }
+  },
+  {
+    "name": "Flags",
+    "options": {},
+    "samples": [{"enabled":true},{}],
+    "expected": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "LocalTimestamp",
+    "options": {"check_formats":true},
+    "samples": ["2024-01-02T03:04:05"],
+    "expected": {"type":"string","x-jsondrift-format":"iso-datetime"}
+  },
+  {
+    "name": "DateShaped",
+    "options": {"check_formats":true},
+    "samples": ["2024-99-99"],
+    "expected": {"type":"string","x-jsondrift-format":"iso-date"}
+  }
+]

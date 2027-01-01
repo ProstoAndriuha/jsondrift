@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { diff, diffSchema, inferSchemaFromSamples, type DiffOptions, type DriftReport } from "../src/index.js";
+import { diff, diffSchema, inferSchemaFromSamples, toOpenApiComponents, type DiffOptions, type DriftReport } from "../src/index.js";
 
 interface FixtureCase {
   name: string;
@@ -35,3 +35,25 @@ for (const filename of ["basic.json", "edge_cases.json"] as const) {
     }
   });
 }
+
+describe("OpenAPI 3.1 components", () => {
+  const cases: { name: string; samples: unknown[]; options: DiffOptions; expected: unknown }[] =
+    JSON.parse(readFileSync(resolve(FIXTURES_DIR, "openapi.json"), "utf-8"));
+
+  for (const c of cases) {
+    it(c.name, () => {
+      const schema = inferSchemaFromSamples(c.samples, c.options);
+      expect(toOpenApiComponents(schema, c.name)).toEqual({
+        components: { schemas: { [c.name]: c.expected } },
+      });
+    });
+  }
+
+  it("uses a default name and rejects invalid names", () => {
+    const schema = inferSchemaFromSamples([null]);
+    expect(toOpenApiComponents(schema)).toEqual({ components: { schemas: { Payload: { type: "null" } } } });
+    for (const name of ["", "nested/name", "bad name", "bad\n"]) {
+      expect(() => toOpenApiComponents(schema, name)).toThrow(RangeError);
+    }
+  });
+});

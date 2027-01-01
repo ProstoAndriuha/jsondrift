@@ -128,6 +128,28 @@ A `SchemaNode` is a plain JSON-serializable object/dict:
 
 ---
 
+### OpenAPI 3.1 components
+
+`to_openapi_components(schema, name="Payload")` in Python and
+`toOpenApiComponents(schema, name = "Payload")` in TypeScript take an inferred
+`SchemaNode` and return `{"components": {"schemas": {name: <schema>}}}`.
+This is a fragment, not a document with paths or API metadata.
+[Component names](https://spec.openapis.org/oas/v3.1.1.html#components-object)
+must be nonempty and contain only ASCII letters, digits, dot, underscore or
+hyphen; invalid names raise `ValueError` / `RangeError`.
+
+- Object fields become `properties`. Non-optional names form `required` in Unicode
+  code point order. Omit `required` when empty. Additional properties remain allowed.
+- Arrays with no observed elements use `items: {}`; otherwise convert items recursively.
+- Unions become `anyOf`, not `oneOf` (an integer also satisfies `number`).
+  Explicit nulls use `type: "null"`, independent of property presence.
+- Primitive types stay unchanged. Preserve detected string formats as
+  `x-jsondrift-format` hints, not standard `format` constraints. Detection
+  checks shape, not conformance: a timestamp without an offset can look like
+  `iso-datetime` but fail a validator that enforces `date-time`.
+
+---
+
 ## 3. Type & Number Semantics (Cross-Language Parity)
 
 - **Boolean vs Integer:** In Python, `isinstance(v, bool)` MUST be checked before `isinstance(v, int)`.

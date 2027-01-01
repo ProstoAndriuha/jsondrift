@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from jsondrift import diff, diff_schema, infer_schema_from_samples
+from jsondrift import diff, diff_schema, infer_schema_from_samples, to_openapi_components
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
 
@@ -56,3 +56,19 @@ def test_shared_fixture(case: dict[str, Any]) -> None:
         )
 
     assert report.to_dict() == case["expected"]
+
+
+@pytest.mark.parametrize("case", _load_cases("openapi.json"), ids=lambda c: c["name"])
+def test_openapi_components(case: dict[str, Any]) -> None:
+    schema = infer_schema_from_samples(case["samples"], **case["options"])
+    assert to_openapi_components(schema, case["name"]) == {
+        "components": {"schemas": {case["name"]: case["expected"]}}
+    }
+
+
+def test_openapi_component_names() -> None:
+    schema = infer_schema_from_samples([None])
+    assert to_openapi_components(schema)["components"]["schemas"] == {"Payload": {"type": "null"}}
+    for name in ("", "nested/name", "bad name", "bad\n"):
+        with pytest.raises(ValueError):
+            to_openapi_components(schema, name)

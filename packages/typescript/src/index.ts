@@ -4,6 +4,7 @@ export {
   formatReport,
   inferSchema,
   inferSchemaFromSamples,
+  toOpenApiComponents,
 } from "./core.js";
 export type {
   ChangeKind,

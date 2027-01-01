@@ -77,6 +77,29 @@ const schema = inferSchemaFromSamples([
 const check = diffSchema(schema, { id: 3, bio: "world" });
 ```
 
+### Export OpenAPI 3.1 components
+
+Turn an inferred schema into a reusable component. For example, the field
+`note` below is optional, while `id` is required:
+
+```python
+from jsondrift import infer_schema_from_samples, to_openapi_components
+
+samples = [{"id": 1, "note": "draft"}, {"id": 2}]
+fragment = to_openapi_components(infer_schema_from_samples(samples), "Order")
+```
+
+```ts
+import { inferSchemaFromSamples, toOpenApiComponents } from "jsondrift";
+
+const samples = [{ id: 1, note: "draft" }, { id: 2 }];
+const fragment = toOpenApiComponents(inferSchemaFromSamples(samples), "Order");
+```
+
+Use `fragment.components.schemas` (Python: `fragment["components"]["schemas"]`)
+in an existing OpenAPI document. The default component name is `Payload`.
+See [the mapping rules](SPEC.md#openapi-31-components) for unions and empty arrays.
+
 ### CLI
 
 ```bash

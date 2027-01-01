@@ -240,6 +240,38 @@ export function inferSchemaFromSamples(
   return merged;
 }
 
+function openApiSchema(node: SchemaNode): Record<string, unknown> {
+  switch (node.type) {
+    case "object": {
+      const names = sortStrings(Object.keys(node.fields));
+      const optional = new Set(node.optional);
+      const required = names.filter((name) => !optional.has(name));
+      const properties = Object.fromEntries(
+        names.map((name) => [name, openApiSchema(node.fields[name]!)]),
+      );
+      return { type: "object", properties, ...(required.length ? { required } : {}) };
+    }
+    case "array":
+      return { type: "array", items: node.items === null ? {} : openApiSchema(node.items) };
+    case "union":
+      return { anyOf: node.variants.map(openApiSchema) };
+    case "string":
+      return node.format
+        ? { type: "string", "x-jsondrift-format": node.format }
+        : { type: "string" };
+    default:
+      return { type: node.type };
+  }
+}
+
+/** Wrap an inferred schema in an OpenAPI 3.1 components fragment. */
+export function toOpenApiComponents(schema: SchemaNode, name = "Payload") {
+  if (typeof name !== "string" || !name || /[^a-zA-Z0-9._-]/.test(name)) {
+    throw new RangeError("Invalid OpenAPI component name");
+  }
+  return { components: { schemas: { [name]: openApiSchema(schema) } } };
+}
+
 function flattenVariants(node: SchemaNode): SchemaNode[] {
   if (node.type === "union") {
     const out: SchemaNode[] = [];

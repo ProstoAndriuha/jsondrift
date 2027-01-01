@@ -210,6 +210,35 @@ def infer_schema_from_samples(
     return merged
 
 
+def _openapi_schema(node: SchemaNode) -> dict[str, Any]:
+    kind = node["type"]
+    if kind == "object":
+        fields = node["fields"]
+        optional = set(node["optional"])
+        names = sorted(fields)
+        required = [name for name in names if name not in optional]
+        properties = {name: _openapi_schema(fields[name]) for name in names}
+        result: dict[str, Any] = {"type": "object", "properties": properties}
+        if required:
+            result["required"] = required
+        return result
+    if kind == "array":
+        items = node["items"]
+        return {"type": "array", "items": _openapi_schema(items) if items is not None else {}}
+    if kind == "union":
+        return {"anyOf": [_openapi_schema(variant) for variant in node["variants"]]}
+    if kind == "string" and "format" in node:
+        return {"type": "string", "x-jsondrift-format": node["format"]}
+    return {"type": kind}
+
+
+def to_openapi_components(schema: SchemaNode, name: str = "Payload") -> dict[str, Any]:
+    """Wrap an inferred schema in an OpenAPI 3.1 components fragment."""
+    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9._-]+", name):
+        raise ValueError("Invalid OpenAPI component name")
+    return {"components": {"schemas": {name: _openapi_schema(schema)}}}
+
+
 def _flatten_variants(node: SchemaNode) -> list[SchemaNode]:
     if node.get("type") == "union":
         out: list[SchemaNode] = []
